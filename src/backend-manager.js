@@ -300,6 +300,87 @@ class BackendManager {
     return Array.isArray(data.data) ? data.data : [];
   }
 
+  async runOpenClawAgent({ prompt, model, timeoutSeconds = 300 } = {}) {
+    const cleanPrompt = typeof prompt === "string" ? prompt.trim() : "";
+    if (!cleanPrompt) return { ok: false, message: "Enter an agent task first." };
+    if (cleanPrompt.length > 30000) return { ok: false, message: "Task is too long (maximum 30,000 characters)." };
+    if (!(await this.checkHttp("openclaw")).running) {
+      return { ok: false, message: "OpenClaw Gateway is offline. Start it first." };
+    }
+
+    const p = this.paths();
+    const args = [p.openclawMjs, "agent", "--agent", "main", "--message", cleanPrompt, "--json",
+      "--timeout", String(Math.max(30, Math.min(Number(timeoutSeconds) || 300, 900)))];
+    const chosenModel = typeof model === "string" ? model.trim() : "";
+    if (chosenModel) args.push("--model", chosenModel);
+
+    const env = {
+      OPENCLAW_STATE_DIR: p.openclawState,
+      OPENCLAW_CONFIG_PATH: p.openclawConfig,
+      OPENCLAW_GATEWAY_TOKEN: await this.getOpenClawToken(),
+      OPENCLAW_GATEWAY_PORT: String(this.port("openclaw"))
+    };
+
+    return new Promise(resolve => {
+      let stdout = "";
+      let stderr = "";
+      let settled = false;
+      const hardLimit = 2_000_000;
+      const timeoutMs = (Math.max(30, Math.min(Number(timeoutSeconds) || 300, 900)) + 20) * 1000;
+      const child = spawn("node", args, {
+        cwd: p.openclawDir,
+        env: { ...process.env, ...env },
+        windowsHide: true,
+        shell: false,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      const timer = setTimeout(() => {
+        if (child.exitCode === null) child.kill();
+        finish({ ok: false, message: "OpenClaw agent task timed out.", stderr: stderr.slice(-4000) });
+      }, timeoutMs);
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.processes.delete("openclaw-agent");
+        resolve(result);
+      };
+      child.stdout.on("data", chunk => {
+        stdout += chunk.toString("utf8");
+        if (stdout.length > hardLimit) {
+          child.kill();
+          finish({ ok: false, message: "OpenClaw agent output exceeded the size limit." });
+        }
+      });
+      child.stderr.on("data", chunk => {
+        stderr += chunk.toString("utf8");
+        if (stderr.length > 200_000) stderr = stderr.slice(-200_000);
+      });
+      child.once("error", error => finish({ ok: false, message: "Could not start the OpenClaw agent: " + error.message }));
+      child.once("exit", code => {
+        if (settled) return;
+        let payload;
+        try {
+          const first = stdout.indexOf("{");
+          const last = stdout.lastIndexOf("}");
+          if (first >= 0 && last > first) payload = JSON.parse(stdout.slice(first, last + 1));
+        } catch {}
+        if (code !== 0 || !payload || payload.ok === false || payload.status === "error" || payload.status === "timeout") {
+          finish({
+            ok: false,
+            message: payload?.error?.message || payload?.message || "OpenClaw agent did not complete successfully (exit " + code + ").",
+            stderr: stderr.slice(-4000),
+            payload
+          });
+          return;
+        }
+        const text = payload.final || payload.payloads?.map(x => x.text).filter(Boolean).join("\n") || "";
+        finish({ ok: true, text, payload, stderr: stderr.slice(-2000) });
+      });
+      this.processes.set("openclaw-agent", child);
+    });
+  }
+
   async requestOne(engine, prompt, model) {
     const port = this.port(engine);
     const headers = { "Content-Type": "application/json" };
@@ -312,6 +393,9 @@ class BackendManager {
       if (!key) throw new Error("OmniRouter has not created its local API token yet.");
       headers.Authorization = "Bearer " + key;
       chosenModel = model || "auto";
+    } else if (engine === "openclaw") {
+      headers["x-openclaw-model"] = model || this.config.model || "omnirouter/auto";
+      chosenModel = "openclaw/default";
     } else if (engine === "airllm") {
       chosenModel = this.config.airllmModel || model;
       if (!chosenModel) throw new Error("No AirLLM model is configured.");
@@ -377,7 +461,10 @@ class BackendManager {
     }
     const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script];
     if (installAirLLM) args.push("-InstallAirLLM");
-    return this.launch("setup", "powershell.exe", args, { cwd: this.appPath });
+    return this.launch("setup", "powershell.exe", args, {
+      cwd: this.appPath,
+      env: { SUDHIT_USER_DATA_DIR: this.userDataPath }
+    });
   }
 
   async shutdown() {

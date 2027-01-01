@@ -73,12 +73,16 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
     <option value="airllm">AirLLM (local model)</option>
     <option value="auto">Auto · fastest available</option>
   </select>
-  <input id="modelName" class="model-input" placeholder="Model ID (leave blank for default)" autocomplete="off">
+  <input id="modelName" class="model-input" list="modelSuggestions" placeholder="Model ID (leave blank for default)" autocomplete="off">
+  <datalist id="modelSuggestions"></datalist>
+  <div class="engine-actions"><button id="loadModels">Load model list</button></div>
   <label class="fallback-row"><input id="autoFallback" type="checkbox" checked> Automatic fallback enabled</label>
   <div class="engine-actions">
     <button class="primary" id="startEngine">Start selected</button>
     <button id="refreshEngines">Refresh status</button>
   </div>
+  <label class="fallback-row"><input id="installAirLLM" type="checkbox"> Also install AirLLM package (optional; GPU/PyTorch compatibility check)</label>
+  <div class="engine-actions"><button id="installEngines" class="primary">Install backends</button></div>
   <div class="engine-status" id="engineStatus" role="status">Browser mode is ready. Other engines need setup.</div>
   <button id="runEngine">Run prompt with selected engine</button>
 </div>

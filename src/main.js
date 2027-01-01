@@ -50,6 +50,9 @@ ipcMain.handle("runtime:stop", async (_event, engine) => {
   if (typeof engine !== "string") throw new Error("Select an engine.");
   return requireManager().stop(engine);
 });
+ipcMain.handle("runtime:setup", async (_event, input) => {
+  return requireManager().runSetup({ installAirLLM: input?.installAirLLM === true });
+});
 ipcMain.handle("runtime:models", async (_event, engine) => {
   if (!["openclaw", "omnirouter", "airllm"].includes(engine)) throw new Error("Unknown engine.");
   return requireManager().models(engine);

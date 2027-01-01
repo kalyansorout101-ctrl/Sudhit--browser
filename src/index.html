@@ -45,6 +45,11 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 .omni-fields button.primary{background:#8371e8;border-color:#8371e8;color:white}
 .omni-note{font-size:9px;color:#a9a07c;line-height:1.4}
 .omni-section{font-size:9px;color:#99a5b4;font-weight:700;letter-spacing:.4px;margin-top:3px}
+.omni-log{max-height:150px;overflow:auto;white-space:pre-wrap;font:9px/1.5 Consolas,monospace;color:#b5c0ce;background:#0e1319;border:1px solid #303946;border-radius:7px;padding:7px}
+.omni-inline{display:flex;gap:6px}.omni-inline>*{flex:1;min-width:0}
+.omni-check{display:flex;align-items:center;gap:6px;font-size:10px;color:#aeb8c6}
+.omni-check input{accent-color:#8877e7}
+
 
 #runEngine{width:100%;background:#7865df;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11px;font-weight:700;cursor:pointer}
 
@@ -88,6 +93,7 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
   <label class="fallback-row"><input id="autoFallback" type="checkbox" checked> Automatic fallback enabled</label>
   <div class="engine-actions">
     <button class="primary" id="startEngine">Start selected</button>
+    <button id="stopEngine">Stop selected</button>
     <button id="refreshEngines">Refresh status</button>
   </div>
   <label class="fallback-row"><input id="installAirLLM" type="checkbox"> Also install AirLLM package (optional; GPU/PyTorch compatibility check)</label>
@@ -105,6 +111,11 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
         <input id="omniProviderUrl" placeholder="Base URL (https://…/v1)">
         <input id="omniProviderKey" type="password" placeholder="Provider API key">
         <button class="primary" id="omniAddProvider">Save provider</button>
+        <div class="omni-inline">
+          <button id="omniUpdateProvider">Update selected</button>
+          <button id="omniDeleteProvider">Delete</button>
+        </div>
+        <label class="omni-check"><input id="omniProviderEnabled" type="checkbox" checked> Provider enabled</label>
         <div class="omni-section">ADD A MODEL</div>
         <select id="omniProviderSelect"><option value="">Select a provider</option></select>
         <button id="omniFetchModels">Fetch provider model IDs</button>
@@ -113,12 +124,45 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
         <input id="omniModelName" placeholder="Display name in SUDHIT">
         <label class="fallback-row"><input id="omniModelVision" type="checkbox"> Model supports image input</label>
         <button class="primary" id="omniAddModel">Add model to OmniRouter</button>
+        <div class="omni-inline">
+          <button id="omniUpdateModel">Update selected</button>
+          <button id="omniTestModel">Test selected</button>
+          <button id="omniDeleteModel">Delete</button>
+        </div>
+        <label class="omni-check"><input id="omniModelEnabled" type="checkbox" checked> Model enabled</label>
         <div class="omni-section">MODEL GROUPS</div>
         <input id="omniGroupName" placeholder="New group name (optional)">
         <button id="omniAddGroup">Create model group</button>
         <select id="omniGroupSelect"><option value="">Select a group</option></select>
         <select id="omniModelSelect"><option value="">Select a configured model</option></select>
         <button id="omniAttachModel">Add selected model to group</button>
+        <div class="omni-inline">
+          <input id="omniGroupWeight" type="number" min="0" max="100" value="1" placeholder="Weight">
+          <button id="omniSetGroupWeight">Set weight</button>
+          <button id="omniRemoveGroupModel">Remove model</button>
+        </div>
+        <div class="omni-inline">
+          <button id="omniDeleteGroup">Delete selected group</button>
+        </div>
+        <div class="omni-section">OMNI ROUTER SETTINGS</div>
+        <label class="omni-check"><input id="omniSmartRouting" type="checkbox"> Enable smart group routing</label>
+        <select id="omniRoutingModel"><option value="">Select routing model</option></select>
+        <div class="omni-inline">
+          <input id="omniContextTurns" type="number" min="1" max="20" value="3" placeholder="Context turns">
+          <input id="omniTimeout" type="number" min="5" max="900" value="60" placeholder="Timeout sec">
+        </div>
+        <div class="omni-inline">
+          <select id="omniTimeoutAction"><option value="error">On timeout: error</option><option value="retry">Retry same model</option><option value="next">Try next model</option></select>
+          <select id="omniDisableThreshold"><option value="1">Disable after 1 failure</option><option value="2">Disable after 2 failures</option><option value="3" selected>Disable after 3 failures</option><option value="5">Disable after 5 failures</option><option value="10">Disable after 10 failures</option></select>
+        </div>
+        <div class="omni-inline">
+          <input id="omniDisableMinutes" type="number" min="1" max="10080" value="120" placeholder="Auto-disable minutes">
+          <label class="omni-check"><input id="omniPinConsume" type="checkbox"> Pin consumes turn</label>
+        </div>
+        <button class="primary" id="omniSaveSettings">Save router settings</button>
+        <div class="omni-section">RECENT ROUTER LOGS</div>
+        <button id="omniRefreshLogs">Refresh logs</button>
+        <pre class="omni-log" id="omniLogOutput">Start OmniRouter to view request logs.</pre>
         <div class="omni-note">OmniRouter stores upstream API keys in its local SQLite database in plaintext. Saving a provider sends the key to your local OmniRouter service. Keep this Windows account and PC secure. Browser copy/paste mode does not require a key.</div>
         <div class="engine-status" id="omniStatus">Start OmniRouter before managing providers.</div>
       </div>

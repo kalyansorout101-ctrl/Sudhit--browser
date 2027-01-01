@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sudhit-windows-installer-\${{ github.ref }}
+  group: sudhit-windows-installer
   cancel-in-progress: true
 
 jobs:

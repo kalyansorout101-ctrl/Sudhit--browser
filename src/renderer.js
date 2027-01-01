@@ -203,6 +203,27 @@ autoFallback.addEventListener("change", () => { void saveEnginePreferences(); })
 
 refreshEnginesButton.addEventListener("click", refreshEngineStatus);
 
+document.getElementById("stopEngine").addEventListener("click", async () => {
+  const selected = engineSelect.value;
+  if (!["openclaw", "omnirouter", "airllm"].includes(selected)) {
+    showEngineMessage("Choose a specific engine to stop.");
+    return;
+  }
+  const button = document.getElementById("stopEngine");
+  button.disabled = true;
+  try {
+    const result = selected === "openclaw"
+      ? await window.sudhitRuntime.stopOpenClawAgent()
+      : await window.sudhitRuntime.stop(selected);
+    showEngineMessage(result.message || "Stop requested.");
+    await refreshEngineStatus();
+  } catch (error) {
+    showEngineMessage("Could not stop engine: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 startEngineButton.addEventListener("click", async () => {
   const selected = engineSelect.value;
   if (selected === "browser") {
@@ -213,7 +234,13 @@ startEngineButton.addEventListener("click", async () => {
   startEngineButton.disabled = true;
   try {
     await saveEnginePreferences();
-    const targets = selected === "auto" ? ["openclaw", "omnirouter", "airllm"] : [selected];
+    let targets = [selected];
+    if (selected === "auto") {
+      targets = ["openclaw", "omnirouter"];
+      const prefs = await window.sudhitRuntime.preferences();
+      const status = await window.sudhitRuntime.status();
+      if (prefs.airllmModel && status.engines?.airllm?.installed) targets.push("airllm");
+    }
     const results = await Promise.all(targets.map(async id => {
       try { return { id, ...(await window.sudhitRuntime.start(id)) }; }
       catch (error) { return { id, ok: false, message: error.message }; }
@@ -595,6 +622,169 @@ document.getElementById("omniAttachModel").addEventListener("click", async () =>
     await refreshOmniManagement();
   } catch (error) {
     setOmniStatus("Could not add model to group: " + error.message);
+  }
+});
+
+
+document.getElementById("omniUpdateProvider").addEventListener("click", async () => {
+  const providerId = omniProviderSelect.value;
+  if (!providerId) return setOmniStatus("Select a provider first.");
+  const input = {
+    providerId,
+    name: document.getElementById("omniProviderName").value,
+    baseUrl: document.getElementById("omniProviderUrl").value,
+    apiKey: document.getElementById("omniProviderKey").value,
+    enabled: document.getElementById("omniProviderEnabled").checked
+  };
+  try {
+    await window.sudhitRuntime.updateOmniProvider(input);
+    document.getElementById("omniProviderKey").value = "";
+    setOmniStatus("Provider updated. The key field has been cleared.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Provider update failed: " + error.message);
+  }
+});
+
+document.getElementById("omniDeleteProvider").addEventListener("click", async () => {
+  const providerId = omniProviderSelect.value;
+  const item = omniProvidersCache.find(x => String(x.id) === providerId);
+  if (!item) return setOmniStatus("Select a provider first.");
+  if (!window.confirm("Delete provider '" + item.name + "' and its configured models? This cannot be undone.")) return;
+  try {
+    await window.sudhitRuntime.deleteOmniProvider(providerId);
+    setOmniStatus("Provider deleted.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Provider could not be deleted: " + error.message);
+  }
+});
+
+document.getElementById("omniUpdateModel").addEventListener("click", async () => {
+  const modelId = omniModelSelect.value;
+  if (!modelId) return setOmniStatus("Select a configured model first.");
+  try {
+    await window.sudhitRuntime.updateOmniModel({
+      modelId,
+      providerId: omniProviderSelect.value,
+      modelId: document.getElementById("omniModelId").value,
+      name: document.getElementById("omniModelName").value,
+      hasVision: document.getElementById("omniModelVision").checked,
+      enabled: document.getElementById("omniModelEnabled").checked
+    });
+    setOmniStatus("Model settings updated.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Model update failed: " + error.message);
+  }
+});
+
+document.getElementById("omniTestModel").addEventListener("click", async () => {
+  const modelId = omniModelSelect.value;
+  if (!modelId) return setOmniStatus("Select a model to test.");
+  try {
+    const result = await window.sudhitRuntime.testOmniModel(modelId);
+    setOmniStatus(result.message || (result.ok ? "Model is reachable." : "Model test failed."));
+  } catch (error) {
+    setOmniStatus("Model test failed: " + error.message);
+  }
+});
+
+document.getElementById("omniDeleteModel").addEventListener("click", async () => {
+  const modelId = omniModelSelect.value;
+  const item = omniModelsCache.find(x => String(x.id) === modelId);
+  if (!item) return setOmniStatus("Select a model first.");
+  if (!window.confirm("Delete model '" + item.name + "' from OmniRouter? Group links to it will also be removed.")) return;
+  try {
+    await window.sudhitRuntime.deleteOmniModel(modelId);
+    setOmniStatus("Model deleted.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Model could not be deleted: " + error.message);
+  }
+});
+
+document.getElementById("omniSetGroupWeight").addEventListener("click", async () => {
+  const groupId = omniGroupSelect.value;
+  const modelId = omniModelSelect.value;
+  if (!groupId || !modelId) return setOmniStatus("Select both a group and model.");
+  const weight = Number(document.getElementById("omniGroupWeight").value);
+  if (!Number.isInteger(weight) || weight < 0 || weight > 100) return setOmniStatus("Weight must be an integer from 0 to 100.");
+  try {
+    await window.sudhitRuntime.setOmniGroupModelWeight({ groupId, modelId, weight });
+    setOmniStatus("Model weight updated. Weight 0 disables it in this group.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Could not set weight: " + error.message);
+  }
+});
+
+document.getElementById("omniRemoveGroupModel").addEventListener("click", async () => {
+  const groupId = omniGroupSelect.value;
+  const modelId = omniModelSelect.value;
+  if (!groupId || !modelId) return setOmniStatus("Select both a group and model.");
+  try {
+    await window.sudhitRuntime.removeOmniModelFromGroup({ groupId, modelId });
+    setOmniStatus("Model removed from the selected group.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Could not remove model from group: " + error.message);
+  }
+});
+
+document.getElementById("omniDeleteGroup").addEventListener("click", async () => {
+  const groupId = omniGroupSelect.value;
+  const group = omniGroupsCache.find(x => String(x.id) === groupId);
+  if (!group) return setOmniStatus("Select a group first.");
+  if (group.is_default) return setOmniStatus("The default group cannot be deleted.");
+  if (!window.confirm("Delete group '" + group.name + "'? Its models remain configured in OmniRouter.")) return;
+  try {
+    await window.sudhitRuntime.deleteOmniGroup(groupId);
+    setOmniStatus("Group deleted.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Group could not be deleted: " + error.message);
+  }
+});
+
+document.getElementById("omniSaveSettings").addEventListener("click", async () => {
+  const numeric = id => Number(document.getElementById(id).value);
+  const routingModel = document.getElementById("omniRoutingModel").value;
+  const settings = {
+    smart_routing_enabled: document.getElementById("omniSmartRouting").checked,
+    routing_context_turns: numeric("omniContextTurns"),
+    timeout_s: numeric("omniTimeout"),
+    timeout_action: document.getElementById("omniTimeoutAction").value,
+    auto_disable_threshold: numeric("omniDisableThreshold"),
+    auto_disable_duration_min: numeric("omniDisableMinutes"),
+    pin_model_consume_turn: document.getElementById("omniPinConsume").checked
+  };
+  if (routingModel) settings.routing_model_id = Number(routingModel);
+  try {
+    await window.sudhitRuntime.updateOmniSettings(settings);
+    setOmniStatus("OmniRouter settings saved.");
+    await refreshOmniSettings();
+  } catch (error) {
+    setOmniStatus("Settings were not saved: " + error.message);
+  }
+});
+
+document.getElementById("omniRefreshLogs").addEventListener("click", async () => {
+  const output = document.getElementById("omniLogOutput");
+  try {
+    const result = await window.sudhitRuntime.omniLogs({ page: 1, pageSize: 50 });
+    const items = Array.isArray(result.items) ? result.items : [];
+    output.textContent = items.length
+      ? items.map(item => [
+          item.timestamp || "",
+          (item.level || "").toUpperCase(),
+          item.event || "",
+          item.message || "",
+          item.detail || ""
+        ].filter(Boolean).join(" · ")).join("\n")
+      : "No router logs yet.";
+  } catch (error) {
+    output.textContent = "Could not load router logs: " + error.message;
   }
 });
 

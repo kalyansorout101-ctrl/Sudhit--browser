@@ -66,6 +66,23 @@ ipcMain.handle("runtime:chat", async (_event, input) => {
     autoFallback: input.autoFallback
   });
 });
+ipcMain.handle("runtime:run-openclaw-agent", async (_event, input) => {
+  if (!input || typeof input !== "object") throw new Error("Invalid OpenClaw agent task.");
+  return requireManager().runOpenClawAgent({
+    prompt: input.prompt,
+    model: input.model,
+    timeoutSeconds: input.timeoutSeconds
+  });
+});
+ipcMain.handle("runtime:stop-openclaw-agent", async () => requireManager().stopOpenClawAgent());
+ipcMain.handle("runtime:omni-providers-list", async () => requireManager().listOmniProviders());
+ipcMain.handle("runtime:omni-provider-add", async (_event, input) => requireManager().addOmniProvider(input));
+ipcMain.handle("runtime:omni-provider-models", async (_event, providerId) => requireManager().fetchOmniProviderModels(providerId));
+ipcMain.handle("runtime:omni-groups-list", async () => requireManager().listOmniGroups());
+ipcMain.handle("runtime:omni-model-add", async (_event, input) => requireManager().addOmniModel(input));
+ipcMain.handle("runtime:omni-group-add", async (_event, input) => requireManager().addOmniGroup(input));
+ipcMain.handle("runtime:omni-group-model-add", async (_event, input) => requireManager().addOmniModelToGroup(input?.groupId, input?.modelId, input?.weight));
+ipcMain.handle("runtime:omni-model-test", async (_event, modelId) => requireManager().testOmniModel(modelId));
 
 app.whenReady().then(() => {
   backendManager = new BackendManager({

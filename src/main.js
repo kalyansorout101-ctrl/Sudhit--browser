@@ -79,6 +79,7 @@ ipcMain.handle("runtime:omni-providers-list", async () => requireManager().listO
 ipcMain.handle("runtime:omni-provider-add", async (_event, input) => requireManager().addOmniProvider(input));
 ipcMain.handle("runtime:omni-provider-models", async (_event, providerId) => requireManager().fetchOmniProviderModels(providerId));
 ipcMain.handle("runtime:omni-groups-list", async () => requireManager().listOmniGroups());
+ipcMain.handle("runtime:omni-models-list", async () => requireManager().listOmniModels());
 ipcMain.handle("runtime:omni-model-add", async (_event, input) => requireManager().addOmniModel(input));
 ipcMain.handle("runtime:omni-group-add", async (_event, input) => requireManager().addOmniGroup(input));
 ipcMain.handle("runtime:omni-group-model-add", async (_event, input) => requireManager().addOmniModelToGroup(input?.groupId, input?.modelId, input?.weight));

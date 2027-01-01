@@ -239,6 +239,29 @@ runEngineButton.addEventListener("click", async () => {
     return;
   }
   if (!window.sudhitRuntime) return showEngineMessage("Runtime bridge unavailable.");
+  if (selected === "airllm") {
+    try {
+      const snapshot = await window.sudhitRuntime.status();
+      const local = snapshot.engines?.airllm;
+      if (!local?.installed) {
+        showEngineMessage("AirLLM is not installed. Use Install backends and choose the optional AirLLM package first.");
+        return;
+      }
+      if (!local.running) {
+        showEngineMessage("Start AirLLM first. Its model will load when the first request is sent.");
+        return;
+      }
+      if (local.data && local.data.loaded === false) {
+        const proceed = window.confirm(
+          "This is the first request to the selected AirLLM model. It may download several GB of model weights and use substantial disk space, memory and GPU/CPU time. The exact requirements depend on the model. Continue?"
+        );
+        if (!proceed) return;
+      }
+    } catch (error) {
+      showEngineMessage("Could not verify the local AirLLM status: " + error.message);
+      return;
+    }
+  }
   runEngineButton.disabled = true;
   runEngineButton.textContent = "Working…";
   showEngineMessage("Sending the task to " + selected + "…");

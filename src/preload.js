@@ -20,5 +20,16 @@ contextBridge.exposeInMainWorld("sudhitRuntime", Object.freeze({
   addOmniModel: input => ipcRenderer.invoke("runtime:omni-model-add", input),
   addOmniGroup: input => ipcRenderer.invoke("runtime:omni-group-add", input),
   addOmniModelToGroup: input => ipcRenderer.invoke("runtime:omni-group-model-add", input),
-  testOmniModel: modelId => ipcRenderer.invoke("runtime:omni-model-test", modelId)
+  testOmniModel: modelId => ipcRenderer.invoke("runtime:omni-model-test", modelId),
+  updateOmniProvider: input => ipcRenderer.invoke("runtime:omni-provider-update", input),
+  deleteOmniProvider: providerId => ipcRenderer.invoke("runtime:omni-provider-delete", providerId),
+  updateOmniModel: input => ipcRenderer.invoke("runtime:omni-model-update", input),
+  deleteOmniModel: modelId => ipcRenderer.invoke("runtime:omni-model-delete", modelId),
+  updateOmniGroup: input => ipcRenderer.invoke("runtime:omni-group-update", input),
+  deleteOmniGroup: groupId => ipcRenderer.invoke("runtime:omni-group-delete", groupId),
+  setOmniGroupModelWeight: input => ipcRenderer.invoke("runtime:omni-group-model-weight", input),
+  removeOmniModelFromGroup: input => ipcRenderer.invoke("runtime:omni-group-model-remove", input),
+  omniSettings: () => ipcRenderer.invoke("runtime:omni-settings-get"),
+  updateOmniSettings: input => ipcRenderer.invoke("runtime:omni-settings-update", input),
+  omniLogs: input => ipcRenderer.invoke("runtime:omni-logs", input)
 }));

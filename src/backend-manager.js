@@ -235,10 +235,24 @@ class BackendManager {
       const routerKey = this.readOmniKey();
       const managedConfig = {
         gateway: { mode: "local", bind: "loopback", port, auth: { mode: "token" } },
-        agents: { defaults: { model: { primary: "omnirouter/auto" }, timeoutSeconds: 600 } },
+        agents: {
+          defaults: {
+            model: {
+              primary: "omnirouter/auto",
+              fallbacks: this.config.airllmModel ? ["airllm/" + this.config.airllmModel] : []
+            },
+            timeoutSeconds: 600
+          }
+        },
         tools: {
           profile: "full",
           exec: { mode: "ask", strictInlineEval: true }
+        },
+        plugins: {
+          entries: {
+            "browser": { enabled: true },
+            "cua-computer": { enabled: true }
+          }
         },
         models: {
           mode: "merge",
@@ -257,7 +271,24 @@ class BackendManager {
                 contextWindow: 32768,
                 maxTokens: 4096
               }]
-            }
+            },
+            ...(this.config.airllmModel ? {
+              airllm: {
+                baseUrl: "http://127.0.0.1:" + this.port("airllm") + "/v1",
+                api: "openai-completions",
+                apiKey: "sudhit-local",
+                timeoutSeconds: 600,
+                models: [{
+                  id: this.config.airllmModel,
+                  name: "AirLLM Local",
+                  reasoning: false,
+                  input: ["text"],
+                  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+                  contextWindow: 4096,
+                  maxTokens: 1024
+                }]
+              }
+            } : {})
           }
         }
       };

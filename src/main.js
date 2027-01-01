@@ -84,6 +84,17 @@ ipcMain.handle("runtime:omni-model-add", async (_event, input) => requireManager
 ipcMain.handle("runtime:omni-group-add", async (_event, input) => requireManager().addOmniGroup(input));
 ipcMain.handle("runtime:omni-group-model-add", async (_event, input) => requireManager().addOmniModelToGroup(input?.groupId, input?.modelId, input?.weight));
 ipcMain.handle("runtime:omni-model-test", async (_event, modelId) => requireManager().testOmniModel(modelId));
+ipcMain.handle("runtime:omni-provider-update", async (_event, input) => requireManager().updateOmniProvider(input?.providerId, input));
+ipcMain.handle("runtime:omni-provider-delete", async (_event, providerId) => requireManager().deleteOmniProvider(providerId));
+ipcMain.handle("runtime:omni-model-update", async (_event, input) => requireManager().updateOmniModel(input?.modelId, input));
+ipcMain.handle("runtime:omni-model-delete", async (_event, modelId) => requireManager().deleteOmniModel(modelId));
+ipcMain.handle("runtime:omni-group-update", async (_event, input) => requireManager().updateOmniGroup(input?.groupId, input));
+ipcMain.handle("runtime:omni-group-delete", async (_event, groupId) => requireManager().deleteOmniGroup(groupId));
+ipcMain.handle("runtime:omni-group-model-weight", async (_event, input) => requireManager().setOmniGroupModelWeight(input?.groupId, input?.modelId, input?.weight));
+ipcMain.handle("runtime:omni-group-model-remove", async (_event, input) => requireManager().removeOmniModelFromGroup(input?.groupId, input?.modelId));
+ipcMain.handle("runtime:omni-settings-get", async () => requireManager().getOmniSettings());
+ipcMain.handle("runtime:omni-settings-update", async (_event, input) => requireManager().updateOmniSettings(input));
+ipcMain.handle("runtime:omni-logs", async (_event, input) => requireManager().listOmniLogs(input?.page, input?.pageSize));
 
 app.whenReady().then(() => {
   backendManager = new BackendManager({

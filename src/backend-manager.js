@@ -234,6 +234,12 @@ class BackendManager {
       }
     }
 
+    let airllmAvailable = false;
+    if (engine === "openclaw" && this.config.airllmModel && this.isInstalled("airllm")) {
+      const localStart = await this.start("airllm");
+      airllmAvailable = Boolean(localStart.ok && (await this.checkHttp("airllm")).running);
+    }
+
     const p = this.paths();
     const port = this.port(engine);
     let launched;
@@ -274,7 +280,7 @@ class BackendManager {
           defaults: {
             model: {
               primary: "omnirouter/auto",
-              fallbacks: this.config.airllmModel ? ["airllm/" + this.config.airllmModel] : []
+              fallbacks: airllmAvailable ? ["airllm/" + this.config.airllmModel] : []
             },
             timeoutSeconds: 600
           }
@@ -299,7 +305,7 @@ class BackendManager {
               timeoutSeconds: 600,
               models: routerCatalog
             },
-            ...(this.config.airllmModel ? {
+            ...(airllmAvailable ? {
               airllm: {
                 baseUrl: "http://127.0.0.1:" + this.port("airllm") + "/v1",
                 api: "openai-completions",
@@ -768,7 +774,7 @@ class BackendManager {
       try {
         if (!(await this.checkHttp(engine)).running) throw new Error(engine + " is offline.");
         const result = await this.requestOne(engine, cleanPrompt, model);
-        return { ok: true, ...result, fallbackUsed: engine !== primary, failures };
+        return { ok: true, ...result, fallbackUsed: engine !== order[0], failures };
       } catch (error) {
         failures.push({ engine, message: error.message });
       }

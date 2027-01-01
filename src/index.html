@@ -37,6 +37,15 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 .engine-actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
 .fallback-row{display:flex;align-items:center;gap:7px;font-size:10px;color:#9ba6b5}.fallback-row input{accent-color:#8b78ef}
 .engine-status{font-size:10px;color:#94a0b0;line-height:1.45;white-space:pre-line;min-height:22px}
+.omni-config{border:1px solid #303946;border-radius:10px;background:#141a22;padding:10px}
+.omni-config summary{font-size:10px;font-weight:700;color:#c3cbd8;cursor:pointer}
+.omni-fields{display:flex;flex-direction:column;gap:6px;margin-top:9px}
+.omni-fields input,.omni-fields select{width:100%;height:30px;border:1px solid #394452;border-radius:7px;background:#0f151c;color:#e9edf5;padding:0 8px;font-size:10px;min-width:0}
+.omni-fields button{height:30px;border:1px solid #475263;border-radius:7px;background:#252e39;color:#e7ebf2;font-size:10px;cursor:pointer}
+.omni-fields button.primary{background:#8371e8;border-color:#8371e8;color:white}
+.omni-note{font-size:9px;color:#a9a07c;line-height:1.4}
+.omni-section{font-size:9px;color:#99a5b4;font-weight:700;letter-spacing:.4px;margin-top:3px}
+
 #runEngine{width:100%;background:#7865df;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11px;font-weight:700;cursor:pointer}
 
 .bottom{height:25px;border-top:1px solid #252c36;color:#778292;font-size:10px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:#12171e}
@@ -85,6 +94,36 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
   <div class="engine-actions"><button id="installEngines" class="primary">Install backends</button></div>
   <div class="engine-status" id="engineStatus" role="status">Browser mode is ready. Other engines need setup.</div>
   <button id="runEngine">Run prompt with selected engine</button>
+  <button id="runOpenClawAgent" style="width:100%;background:#252d39;color:#e8edf5;border:1px solid #485263;border-radius:8px;padding:9px;font-size:11px;cursor:pointer">Run OpenClaw agent task</button>
+  <button id="stopOpenClawAgent" style="width:100%;background:#49252b;color:#ffdfe2;border:1px solid #7a3843;border-radius:8px;padding:8px;font-size:10px;cursor:pointer">STOP OpenClaw + active agent</button>
+  <div class="omni-config">
+    <details>
+      <summary>OMNI ROUTER · PROVIDERS, MODELS & GROUPS</summary>
+      <div class="omni-fields">
+        <div class="omni-section">ADD CLOUD / OPENAI-COMPATIBLE PROVIDER</div>
+        <input id="omniProviderName" placeholder="Provider name">
+        <input id="omniProviderUrl" placeholder="Base URL (https://…/v1)">
+        <input id="omniProviderKey" type="password" placeholder="Provider API key">
+        <button class="primary" id="omniAddProvider">Save provider</button>
+        <div class="omni-section">ADD A MODEL</div>
+        <select id="omniProviderSelect"><option value="">Select a provider</option></select>
+        <button id="omniFetchModels">Fetch provider model IDs</button>
+        <select id="omniModelOptions"><option value="">Choose a fetched model ID</option></select>
+        <input id="omniModelId" placeholder="Model ID (exact upstream ID)">
+        <input id="omniModelName" placeholder="Display name in SUDHIT">
+        <label class="fallback-row"><input id="omniModelVision" type="checkbox"> Model supports image input</label>
+        <button class="primary" id="omniAddModel">Add model to OmniRouter</button>
+        <div class="omni-section">MODEL GROUPS</div>
+        <input id="omniGroupName" placeholder="New group name (optional)">
+        <button id="omniAddGroup">Create model group</button>
+        <select id="omniGroupSelect"><option value="">Select a group</option></select>
+        <select id="omniModelSelect"><option value="">Select a configured model</option></select>
+        <button id="omniAttachModel">Add selected model to group</button>
+        <div class="omni-note">OmniRouter stores upstream API keys in its local SQLite database in plaintext. Saving a provider sends the key to your local OmniRouter service. Keep this Windows account and PC secure. Browser copy/paste mode does not require a key.</div>
+        <div class="engine-status" id="omniStatus">Start OmniRouter before managing providers.</div>
+      </div>
+    </details>
+  </div>
 </div>
 <label class="hint" for="prompt">YOUR PROMPT</label><textarea id="prompt" placeholder="Type or paste your prompt…"></textarea>
 <div class="actions"><button class="primary" id="copyPrompt">Copy prompt</button><button id="clearPrompt">Clear</button></div>

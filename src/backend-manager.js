@@ -371,6 +371,10 @@ class BackendManager {
   async listOmniGroups() {
     return this.omniRequest("/api/groups");
   }
+  
+  async listOmniModels() {
+    return this.omniRequest("/api/models");
+  }
 
   async addOmniModel(input = {}) {
     const providerId = Number(input.providerId);

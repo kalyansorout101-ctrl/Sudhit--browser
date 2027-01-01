@@ -337,15 +337,25 @@ class BackendManager {
     const cleanPrompt = typeof prompt === "string" ? prompt.trim() : "";
     if (!cleanPrompt) return { ok: false, message: "Enter a prompt first." };
     if (cleanPrompt.length > 30000) return { ok: false, message: "Prompt is too long (maximum 30,000 characters)." };
-    const primary = ["openclaw", "omnirouter", "airllm"].includes(backend) ? backend : this.config.primaryBackend;
-    if (!primary || primary === "browser" || primary === "auto") {
+    const selected = ["openclaw", "omnirouter", "airllm", "auto", "browser"].includes(backend)
+      ? backend : this.config.primaryBackend;
+    if (selected === "browser") {
       return { ok: false, manual: true, message: "Use Browser copy/paste mode for this prompt." };
     }
-    const order = [primary];
-    if (autoFallback ?? this.config.autoFallback) {
+    const primary = selected === "auto" ? "" : selected;
+    const order = primary ? [primary] : ["openclaw", "omnirouter", "airllm"];
+    if (primary && (autoFallback ?? this.config.autoFallback)) {
       for (const candidate of ["openclaw", "omnirouter", "airllm"]) {
         if (!order.includes(candidate)) order.push(candidate);
       }
+    }
+    if (!primary) {
+      const ranked = await Promise.all(order.map(async engine => {
+        const started = Date.now();
+        const health = await this.checkHttp(engine);
+        return { engine, running: health.running, latencyMs: Date.now() - started };
+      }));
+      order.splice(0, order.length, ...ranked.filter(x => x.running).sort((a, b) => a.latencyMs - b.latencyMs).map(x => x.engine));
     }
     const failures = [];
     for (const engine of order) {

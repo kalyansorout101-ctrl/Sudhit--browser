@@ -419,6 +419,10 @@ function setOptions(select, items, placeholder, valueField, labelFn) {
   if (items.some(item => String(item[valueField]) === previous)) select.value = previous;
 }
 
+let omniProvidersCache = [];
+let omniGroupsCache = [];
+let omniModelsCache = [];
+
 async function refreshOmniManagement() {
   if (!window.sudhitRuntime) return;
   try {
@@ -427,17 +431,65 @@ async function refreshOmniManagement() {
       window.sudhitRuntime.omniGroups(),
       window.sudhitRuntime.omniModels()
     ]);
-    setOptions(omniProviderSelect, providers, "Select a provider", "id",
+    omniProvidersCache = Array.isArray(providers) ? providers : [];
+    omniGroupsCache = Array.isArray(groups) ? groups : [];
+    omniModelsCache = Array.isArray(models) ? models : [];
+    setOptions(omniProviderSelect, omniProvidersCache, "Select a provider", "id",
       p => p.name + " · " + p.model_count + " model(s)");
-    setOptions(omniGroupSelect, groups, "Select a group", "id",
+    setOptions(omniGroupSelect, omniGroupsCache, "Select a group", "id",
       g => g.name + (g.is_default ? " · default" : ""));
-    setOptions(omniModelSelect, models, "Select a configured model", "id",
+    setOptions(omniModelSelect, omniModelsCache, "Select a configured model", "id",
       m => m.name + " · " + m.model_id);
-    setOmniStatus(providers.length + " provider(s), " + models.length + " model(s), " + groups.length + " group(s).");
+    setOptions(document.getElementById("omniRoutingModel"), omniModelsCache, "Select routing model", "id",
+      m => m.name + " · " + m.model_id);
+    setOmniStatus(omniProvidersCache.length + " provider(s), " + omniModelsCache.length + " model(s), " + omniGroupsCache.length + " group(s).");
+    await refreshOmniSettings();
   } catch (error) {
     setOmniStatus("OmniRouter setup required: " + error.message);
   }
 }
+
+async function refreshOmniSettings() {
+  try {
+    const settings = await window.sudhitRuntime.omniSettings();
+    document.getElementById("omniSmartRouting").checked = Boolean(settings.smart_routing_enabled);
+    document.getElementById("omniRoutingModel").value = settings.routing_model_id ? String(settings.routing_model_id) : "";
+    document.getElementById("omniContextTurns").value = String(settings.routing_context_turns ?? 3);
+    document.getElementById("omniTimeout").value = String(settings.timeout_s ?? 60);
+    document.getElementById("omniTimeoutAction").value = settings.timeout_action || "error";
+    document.getElementById("omniDisableThreshold").value = String(settings.auto_disable_threshold ?? 3);
+    document.getElementById("omniDisableMinutes").value = String(settings.auto_disable_duration_min ?? 120);
+    document.getElementById("omniPinConsume").checked = Boolean(settings.pin_model_consume_turn);
+  } catch (error) {
+    setOmniStatus("Could not load router settings: " + error.message);
+  }
+}
+
+omniProviderSelect.addEventListener("change", () => {
+  const item = omniProvidersCache.find(x => String(x.id) === omniProviderSelect.value);
+  if (!item) return;
+  document.getElementById("omniProviderName").value = item.name || "";
+  document.getElementById("omniProviderUrl").value = item.base_url || "";
+  document.getElementById("omniProviderEnabled").checked = Boolean(item.enabled);
+  document.getElementById("omniProviderKey").value = "";
+});
+
+omniModelSelect.addEventListener("change", () => {
+  const item = omniModelsCache.find(x => String(x.id) === omniModelSelect.value);
+  if (!item) return;
+  document.getElementById("omniModelId").value = item.model_id || "";
+  document.getElementById("omniModelName").value = item.name || "";
+  document.getElementById("omniModelVision").checked = Boolean(item.has_vision);
+  document.getElementById("omniModelEnabled").checked = Boolean(item.enabled);
+  document.getElementById("omniProviderSelect").value = String(item.provider_id || "");
+});
+
+omniGroupSelect.addEventListener("change", () => {
+  const group = omniGroupsCache.find(x => String(x.id) === omniGroupSelect.value);
+  const modelId = Number(omniModelSelect.value);
+  const membership = group?.models?.find(x => Number(x.model_id) === modelId);
+  document.getElementById("omniGroupWeight").value = String(membership?.weight ?? 1);
+});
 
 document.getElementById("omniAddProvider").addEventListener("click", async () => {
   const name = document.getElementById("omniProviderName").value.trim();

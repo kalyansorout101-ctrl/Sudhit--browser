@@ -523,6 +523,11 @@ omniGroupSelect.addEventListener("change", () => {
   const modelId = Number(omniModelSelect.value);
   const membership = group?.models?.find(x => Number(x.model_id) === modelId);
   document.getElementById("omniGroupWeight").value = String(membership?.weight ?? 1);
+  if (group) {
+    document.getElementById("omniGroupName").value = group.name || "";
+    document.getElementById("omniGroupDescription").value = group.description || "";
+    document.getElementById("omniGroupPollingOrder").value = group.polling_order || "sequential";
+  }
 });
 
 document.getElementById("omniAddProvider").addEventListener("click", async () => {
@@ -736,6 +741,23 @@ document.getElementById("omniRemoveGroupModel").addEventListener("click", async 
     await refreshOmniManagement();
   } catch (error) {
     setOmniStatus("Could not remove model from group: " + error.message);
+  }
+});
+
+document.getElementById("omniUpdateGroup").addEventListener("click", async () => {
+  const groupId = omniGroupSelect.value;
+  if (!groupId) return setOmniStatus("Select a group first.");
+  try {
+    await window.sudhitRuntime.updateOmniGroup({
+      groupId,
+      name: document.getElementById("omniGroupName").value,
+      description: document.getElementById("omniGroupDescription").value,
+      pollingOrder: document.getElementById("omniGroupPollingOrder").value
+    });
+    setOmniStatus("Group settings updated.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Group update failed: " + error.message);
   }
 });
 

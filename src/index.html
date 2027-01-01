@@ -30,6 +30,15 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 #prompt{height:120px}#reply{flex:1;min-height:100px}
 .actions{display:flex;gap:7px}.actions button{flex:1;border:1px solid #3b4654;background:#242d38;color:#e5eaf2;border-radius:8px;padding:9px 6px;font-size:11px;cursor:pointer}.actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
 .status{font-size:10px;color:#8c97a6;min-height:14px}
+.engine-box{padding:10px;border:1px solid #303946;border-radius:10px;background:#141a22;display:flex;flex-direction:column;gap:7px}
+.engine-title{font-size:10px;color:#a9b3c2;font-weight:700;letter-spacing:.5px}
+.engine-select,.model-input{width:100%;height:32px;border:1px solid #394452;border-radius:8px;background:#0f151c;color:#e9edf5;padding:0 9px;font-size:11px;outline:none}
+.engine-actions{display:flex;gap:6px}.engine-actions button{flex:1;border:1px solid #3b4654;background:#242d38;color:#e5eaf2;border-radius:7px;padding:7px 5px;font-size:10px;cursor:pointer}
+.engine-actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
+.fallback-row{display:flex;align-items:center;gap:7px;font-size:10px;color:#9ba6b5}.fallback-row input{accent-color:#8b78ef}
+.engine-status{font-size:10px;color:#94a0b0;line-height:1.45;white-space:pre-line;min-height:22px}
+#runEngine{width:100%;background:#7865df;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11px;font-weight:700;cursor:pointer}
+
 .bottom{height:25px;border-top:1px solid #252c36;color:#778292;font-size:10px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:#12171e}
 @media(max-width:760px){.ai-panel{width:280px;min-width:250px}.tiles{grid-template-columns:repeat(2,120px)}.top-note{display:none}}
 @media(max-width:560px){.ai-panel{display:none}.quick{overflow:auto}.tab{min-width:100px}.home h1{font-size:22px}}
@@ -55,6 +64,24 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <div class="ai-head"><span>QUICK COPY / PASTE</span><span style="color:#8f80ec">●</span></div>
 <div class="ai-body">
 <div class="hint">Write your prompt here, copy it into any AI website, then paste the reply below. No API keys. No automatic account access.</div>
+<div class="engine-box">
+  <div class="engine-title">AI ENGINE</div>
+  <select id="engineSelect" class="engine-select" aria-label="AI engine">
+    <option value="browser">Browser copy / paste (no API key)</option>
+    <option value="openclaw">OpenClaw agent</option>
+    <option value="omnirouter">OmniRouter (cloud API routing)</option>
+    <option value="airllm">AirLLM (local model)</option>
+    <option value="auto">Auto · fastest available</option>
+  </select>
+  <input id="modelName" class="model-input" placeholder="Model ID (leave blank for default)" autocomplete="off">
+  <label class="fallback-row"><input id="autoFallback" type="checkbox" checked> Automatic fallback enabled</label>
+  <div class="engine-actions">
+    <button class="primary" id="startEngine">Start selected</button>
+    <button id="refreshEngines">Refresh status</button>
+  </div>
+  <div class="engine-status" id="engineStatus" role="status">Browser mode is ready. Other engines need setup.</div>
+  <button id="runEngine">Run prompt with selected engine</button>
+</div>
 <label class="hint" for="prompt">YOUR PROMPT</label><textarea id="prompt" placeholder="Type or paste your prompt…"></textarea>
 <div class="actions"><button class="primary" id="copyPrompt">Copy prompt</button><button id="clearPrompt">Clear</button></div>
 <label class="hint" for="reply">AI RESPONSE</label><textarea id="reply" placeholder="Paste the AI's response here…"></textarea>
@@ -62,6 +89,6 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <div class="status" id="status" role="status">Ready · Your text stays in this app.</div>
 </div></aside>
 </div>
-<footer class="bottom"><span>SUDHIT Browser · v1 preview</span><span>Manual copy/paste · No API keys</span></footer>
+<footer class="bottom"><span>SUDHIT Browser · runtime integrations preview</span><span id="footerEngineStatus">Browser copy/paste · ready</span></footer>
 <script src="renderer.js"></script>
 </body></html>

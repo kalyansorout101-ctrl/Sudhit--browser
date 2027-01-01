@@ -2,14 +2,16 @@ name: Build Windows Installer
 
 on:
   push:
-    branches: [main]
+    branches: [main, sudhit-simple-browser-v1, sudhit-full-runtime-integration-v1]
+  pull_request:
+    branches: [main, sudhit-simple-browser-v1]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sudhit-windows-installer-${{ github.ref }}
+  group: sudhit-windows-installer
   cancel-in-progress: true
 
 jobs:
@@ -18,22 +20,52 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.19.0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Check JavaScript syntax
         run: |
           node --check src/main.js
           node --check src/preload.js
           node --check src/renderer.js
+          node --check src/backend-manager.js
           node --check src/ai-automation.js
+
+      - name: Check Python syntax
+        run: python -m py_compile runtime/airllm/server.py runtime/omnirouter/headless.py
+
+      - name: Check PowerShell setup script syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path "scripts/setup-backends.ps1"),
+            [ref]$tokens,
+            [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | Format-List
+            exit 1
+          }
+
       - name: Install dependencies
         run: npm install
-      - name: Test AI automation helpers
+
+      - name: Run tests
         run: npm test
+
       - name: Build Windows installer
         run: npm run dist:win
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

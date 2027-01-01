@@ -25,11 +25,46 @@
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(100px,130px));gap:10px;margin-top:22px}.tile{background:#1b222c;border:1px solid #303946;border-radius:12px;padding:14px 10px;text-align:center;color:#d8deea;font-size:12px;cursor:pointer}.tile:hover{border-color:#8775e7}.tile strong{display:block;font-size:14px;margin-bottom:5px}
 .ai-panel{width:330px;min-width:290px;border-left:1px solid #303844;background:#171d25;display:flex;flex-direction:column}
 .ai-head{height:48px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a323d;font-size:13px;font-weight:700}
-.ai-body{padding:14px;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0}.hint{font-size:11px;color:#8792a2;line-height:1.45}
+.ai-body{padding:14px;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow-y:auto}
+.hint{font-size:11px;color:#8792a2;line-height:1.45}
 textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;background:#10161d;color:#e9edf5;padding:10px;font:12px/1.5 inherit;outline:none}textarea:focus{border-color:#8877e7}
 #prompt{height:120px}#reply{flex:1;min-height:100px}
 .actions{display:flex;gap:7px}.actions button{flex:1;border:1px solid #3b4654;background:#242d38;color:#e5eaf2;border-radius:8px;padding:9px 6px;font-size:11px;cursor:pointer}.actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
 .status{font-size:10px;color:#8c97a6;min-height:14px}
+.engine-box{padding:10px;border:1px solid #303946;border-radius:10px;background:#141a22;display:flex;flex-direction:column;gap:7px}
+.engine-title{font-size:10px;color:#a9b3c2;font-weight:700;letter-spacing:.5px}
+.engine-select,.model-input{width:100%;height:32px;border:1px solid #394452;border-radius:8px;background:#0f151c;color:#e9edf5;padding:0 9px;font-size:11px;outline:none}
+.engine-actions{display:flex;gap:6px}.engine-actions button{flex:1;border:1px solid #3b4654;background:#242d38;color:#e5eaf2;border-radius:7px;padding:7px 5px;font-size:10px;cursor:pointer}
+.engine-actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
+.fallback-row{display:flex;align-items:center;gap:7px;font-size:10px;color:#9ba6b5}.fallback-row input{accent-color:#8b78ef}
+.engine-status{font-size:10px;color:#94a0b0;line-height:1.45;white-space:pre-line;min-height:22px}
+.omni-config{border:1px solid #303946;border-radius:10px;background:#141a22;padding:10px}
+.omni-config summary{font-size:10px;font-weight:700;color:#c3cbd8;cursor:pointer}
+.omni-fields{display:flex;flex-direction:column;gap:6px;margin-top:9px}
+.omni-fields input,.omni-fields select{width:100%;height:30px;border:1px solid #394452;border-radius:7px;background:#0f151c;color:#e9edf5;padding:0 8px;font-size:10px;min-width:0}
+.omni-fields button{height:30px;border:1px solid #475263;border-radius:7px;background:#252e39;color:#e7ebf2;font-size:10px;cursor:pointer}
+.omni-fields button.primary{background:#8371e8;border-color:#8371e8;color:white}
+.omni-note{font-size:9px;color:#a9a07c;line-height:1.4}
+.omni-section{font-size:9px;color:#99a5b4;font-weight:700;letter-spacing:.4px;margin-top:3px}
+.omni-log{max-height:150px;overflow:auto;white-space:pre-wrap;font:9px/1.5 Consolas,monospace;color:#b5c0ce;background:#0e1319;border:1px solid #303946;border-radius:7px;padding:7px}
+.desktop-control{border:1px solid #654d35;border-radius:10px;background:#1a1714;padding:10px;display:flex;flex-direction:column;gap:7px}
+.desktop-control .desktop-title{font-size:10px;font-weight:800;letter-spacing:.5px;color:#e4c18b}
+.desktop-control .desktop-note{font-size:9px;line-height:1.5;color:#c0ad91}
+.desktop-control .desktop-actions{display:flex;gap:6px}
+.desktop-control button{flex:1;border:1px solid #574936;background:#2b241c;color:#f0dfc4;border-radius:7px;padding:7px 5px;font-size:10px;cursor:pointer}
+.desktop-control button.primary{background:#85602c;border-color:#9b7846;color:#fff}
+.desktop-control button.danger{background:#50272a;border-color:#793e43;color:#ffe2e3}
+.desktop-control select{width:100%;height:30px;background:#11161d;border:1px solid #4a4133;border-radius:7px;color:#f0e3d0;padding:0 8px;font-size:10px}
+.desktop-control pre{max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:9px/1.45 Consolas,monospace;background:#11151a;border:1px solid #4a4133;border-radius:7px;color:#d1c4ae;padding:7px}
+.desktop-control .desktop-sub{font-size:9px;color:#d2b88b;font-weight:700;letter-spacing:.4px}
+
+.omni-inline{display:flex;gap:6px}.omni-inline>*{flex:1;min-width:0}
+.omni-check{display:flex;align-items:center;gap:6px;font-size:10px;color:#aeb8c6}
+.omni-check input{accent-color:#8877e7}
+
+
+#runEngine{width:100%;background:#7865df;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11px;font-weight:700;cursor:pointer}
+
 .bottom{height:25px;border-top:1px solid #252c36;color:#778292;font-size:10px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:#12171e}
 @media(max-width:760px){.ai-panel{width:280px;min-width:250px}.tiles{grid-template-columns:repeat(2,120px)}.top-note{display:none}}
 @media(max-width:560px){.ai-panel{display:none}.quick{overflow:auto}.tab{min-width:100px}.home h1{font-size:22px}}
@@ -55,6 +90,135 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <div class="ai-head"><span>QUICK COPY / PASTE</span><span style="color:#8f80ec">●</span></div>
 <div class="ai-body">
 <div class="hint">Write your prompt here, copy it into any AI website, then paste the reply below. No API keys. No automatic account access.</div>
+<div class="engine-box">
+  <div class="engine-title">AI ENGINE</div>
+  <select id="engineSelect" class="engine-select" aria-label="AI engine">
+    <option value="browser">Browser copy / paste (no API key)</option>
+    <option value="openclaw">OpenClaw agent</option>
+    <option value="omnirouter">OmniRouter (cloud API routing)</option>
+    <option value="airllm">AirLLM (local model)</option>
+    <option value="auto">Auto · choose available</option>
+  </select>
+  <input id="modelName" class="model-input" list="modelSuggestions" placeholder="Model ID (leave blank for default)" autocomplete="off">
+  <datalist id="modelSuggestions"></datalist>
+  <div class="engine-actions"><button id="loadModels">Load model list</button></div>
+  <label class="fallback-row"><input id="autoFallback" type="checkbox" checked> Automatic fallback enabled</label>
+  <div class="engine-actions">
+    <button class="primary" id="startEngine">Start selected</button>
+    <button id="stopEngine">Stop selected</button>
+    <button id="refreshEngines">Refresh status</button>
+  </div>
+  <label class="fallback-row"><input id="installAirLLM" type="checkbox"> Also install AirLLM package (optional; GPU/PyTorch compatibility check)</label>
+  <div class="engine-actions"><button id="installEngines" class="primary">Install backends</button></div>
+  <div class="engine-status" id="engineStatus" role="status">Browser mode is ready. Other engines need setup.</div>
+  <button id="runEngine">Run prompt with selected engine</button>
+  <button id="runOpenClawAgent" style="width:100%;background:#252d39;color:#e8edf5;border:1px solid #485263;border-radius:8px;padding:9px;font-size:11px;cursor:pointer">Run OpenClaw agent task</button>
+  <button id="stopOpenClawAgent" style="width:100%;background:#49252b;color:#ffdfe2;border:1px solid #7a3843;border-radius:8px;padding:8px;font-size:10px;cursor:pointer">STOP OpenClaw + active agent</button>
+  <section class="desktop-control">
+    <div class="desktop-title">WINDOWS DESKTOP CONTROL · EXPERIMENTAL</div>
+    <div class="desktop-note">Opt in by starting this node. Screen snapshots can expose anything visible on your desktop; computer control can click and type. OpenClaw's Windows CUA driver is experimental. Pairing does not happen automatically: approve the device, apply the safe shell policy, then review and approve its command list.</div>
+    <div class="desktop-actions">
+      <button class="primary" id="startDesktopNode">Start desktop node</button>
+      <button class="danger" id="stopDesktopNode">Stop node</button>
+    </div>
+    <div class="desktop-actions"><button id="refreshPairing">Refresh pairing and approvals</button></div>
+    <div class="desktop-sub">STEP 1 · DEVICE CONNECTION</div>
+    <select id="deviceRequestSelect"><option value="">No pending device requests</option></select>
+    <pre id="deviceRequestDetails">Start the desktop node, then refresh this list.</pre>
+    <div class="desktop-actions">
+      <button class="primary" id="approveDevice">Approve device</button>
+      <button class="danger" id="rejectDevice">Reject</button>
+    </div>
+    <div class="desktop-sub">STEP 2 · NODE COMMANDS / COMPUTER CONTROL</div>
+    <select id="nodeRequestSelect"><option value="">No pending node requests</option></select>
+    <pre id="nodeRequestDetails">After device approval, refresh to see the separate command request.</pre>
+    <button id="applySafeNodePolicy">Apply safe shell-approval policy</button>
+    <div class="desktop-actions">
+      <button class="primary" id="approveNodeCommands">Approve listed capabilities</button>
+      <button class="danger" id="rejectNodeCommands">Reject</button>
+    </div>
+    <div class="desktop-sub">PENDING SHELL / TOOL APPROVALS</div>
+    <select id="execApprovalSelect"><option value="">No pending approvals</option></select>
+    <pre id="execApprovalDetails">Commands not on the node allowlist should require a one-time approval.</pre>
+    <div class="desktop-actions">
+      <button class="primary" id="allowExecOnce">Allow once</button>
+      <button class="danger" id="denyExec">Deny</button>
+    </div>
+    <div class="desktop-sub">CONNECTED NODE STATUS</div>
+    <pre id="desktopNodeStatus">Desktop node not started.</pre>
+  </section>
+  <div class="omni-config">
+    <details>
+      <summary>OMNI ROUTER · PROVIDERS, MODELS & GROUPS</summary>
+      <div class="omni-fields">
+        <div class="omni-section">ADD CLOUD / OPENAI-COMPATIBLE PROVIDER</div>
+        <input id="omniProviderName" placeholder="Provider name">
+        <input id="omniProviderUrl" placeholder="Base URL (https://…/v1)">
+        <input id="omniProviderKey" type="password" placeholder="Provider API key">
+        <button class="primary" id="omniAddProvider">Save provider</button>
+        <div class="omni-inline">
+          <button id="omniUpdateProvider">Update selected</button>
+          <button id="omniDeleteProvider">Delete</button>
+        </div>
+        <label class="omni-check"><input id="omniProviderEnabled" type="checkbox" checked> Provider enabled</label>
+        <div class="omni-section">ADD A MODEL</div>
+        <select id="omniProviderSelect"><option value="">Select a provider</option></select>
+        <button id="omniFetchModels">Fetch provider model IDs</button>
+        <select id="omniModelOptions"><option value="">Choose a fetched model ID</option></select>
+        <input id="omniModelId" placeholder="Model ID (exact upstream ID)">
+        <input id="omniModelName" placeholder="Display name in SUDHIT">
+        <label class="fallback-row"><input id="omniModelVision" type="checkbox"> Model supports image input</label>
+        <button class="primary" id="omniAddModel">Add model to OmniRouter</button>
+        <div class="omni-inline">
+          <button id="omniUpdateModel">Update selected</button>
+          <button id="omniTestModel">Test selected</button>
+          <button id="omniDeleteModel">Delete</button>
+        </div>
+        <label class="omni-check"><input id="omniModelEnabled" type="checkbox" checked> Model enabled</label>
+        <div class="omni-section">MODEL GROUPS</div>
+        <input id="omniGroupName" placeholder="New group name">
+        <input id="omniGroupDescription" placeholder="Group description (optional)">
+        <div class="omni-inline">
+          <button id="omniAddGroup">Create model group</button>
+          <button id="omniUpdateGroup">Update selected</button>
+        </div>
+        <select id="omniGroupPollingOrder"><option value="sequential">Sequential routing</option><option value="random">Random routing</option></select>
+        <select id="omniGroupSelect"><option value="">Select a group</option></select>
+        <select id="omniModelSelect"><option value="">Select a configured model</option></select>
+        <button id="omniAttachModel">Add selected model to group</button>
+        <div class="omni-inline">
+          <input id="omniGroupWeight" type="number" min="0" max="100" value="1" placeholder="Weight">
+          <button id="omniSetGroupWeight">Set weight</button>
+          <button id="omniRemoveGroupModel">Remove model</button>
+        </div>
+        <div class="omni-inline">
+          <button id="omniDeleteGroup">Delete selected group</button>
+        </div>
+        <div class="omni-section">OMNI ROUTER SETTINGS</div>
+        <label class="omni-check"><input id="omniSmartRouting" type="checkbox"> Enable smart group routing</label>
+        <select id="omniRoutingModel"><option value="">Select routing model</option></select>
+        <div class="omni-inline">
+          <input id="omniContextTurns" type="number" min="1" max="20" value="3" placeholder="Context turns">
+          <input id="omniTimeout" type="number" min="5" max="900" value="60" placeholder="Timeout sec">
+        </div>
+        <div class="omni-inline">
+          <select id="omniTimeoutAction"><option value="error">On timeout: error</option><option value="retry">Retry same model</option><option value="next">Try next model</option></select>
+          <select id="omniDisableThreshold"><option value="1">Disable after 1 failure</option><option value="2">Disable after 2 failures</option><option value="3" selected>Disable after 3 failures</option><option value="5">Disable after 5 failures</option><option value="10">Disable after 10 failures</option></select>
+        </div>
+        <div class="omni-inline">
+          <input id="omniDisableMinutes" type="number" min="1" max="10080" value="120" placeholder="Auto-disable minutes">
+          <label class="omni-check"><input id="omniPinConsume" type="checkbox"> Pin consumes turn</label>
+        </div>
+        <button class="primary" id="omniSaveSettings">Save router settings</button>
+        <div class="omni-section">RECENT ROUTER LOGS</div>
+        <button id="omniRefreshLogs">Refresh logs</button>
+        <pre class="omni-log" id="omniLogOutput">Start OmniRouter to view request logs.</pre>
+        <div class="omni-note">OmniRouter stores upstream API keys in its local SQLite database in plaintext. Saving a provider sends the key to your local OmniRouter service. Keep this Windows account and PC secure. Browser copy/paste mode does not require a key.</div>
+        <div class="engine-status" id="omniStatus">Start OmniRouter before managing providers.</div>
+      </div>
+    </details>
+  </div>
+</div>
 <label class="hint" for="prompt">YOUR PROMPT</label><textarea id="prompt" placeholder="Type or paste your prompt…"></textarea>
 <div class="actions"><button class="primary" id="copyPrompt">Copy prompt</button><button id="clearPrompt">Clear</button></div>
 <label class="hint" for="reply">AI RESPONSE</label><textarea id="reply" placeholder="Paste the AI's response here…"></textarea>
@@ -62,6 +226,6 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <div class="status" id="status" role="status">Ready · Your text stays in this app.</div>
 </div></aside>
 </div>
-<footer class="bottom"><span>SUDHIT Browser · v1 preview</span><span>Manual copy/paste · No API keys</span></footer>
+<footer class="bottom"><span>SUDHIT Browser · runtime integrations preview</span><span id="footerEngineStatus">Browser copy/paste · ready</span></footer>
 <script src="renderer.js"></script>
 </body></html>

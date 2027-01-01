@@ -1,17 +1,44 @@
 "use strict";
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("sudhitAI", Object.freeze({
-  listProviders: () => ipcRenderer.invoke("ai:list-providers"),
-  open: (providerId) => ipcRenderer.invoke("ai:open", providerId),
-  openAll: () => ipcRenderer.invoke("ai:open-all"),
-  send: (providerId, prompt) => ipcRenderer.invoke("ai:send", { id: providerId, prompt }),
-  collect: (providerId) => ipcRenderer.invoke("ai:collect", providerId),
-  runCouncil: (prompt, providerIds) => ipcRenderer.invoke("ai:run-council", { prompt, ids: providerIds }),
-  onProgress: (callback) => {
-    if (typeof callback !== "function") return () => {};
-    const listener = (_event, detail) => callback(detail);
-    ipcRenderer.on("ai:progress", listener);
-    return () => ipcRenderer.removeListener("ai:progress", listener);
-  }
+contextBridge.exposeInMainWorld("sudhitRuntime", Object.freeze({
+  status: () => ipcRenderer.invoke("runtime:status"),
+  preferences: () => ipcRenderer.invoke("runtime:preferences"),
+  savePreferences: preferences => ipcRenderer.invoke("runtime:save-preferences", preferences),
+  start: engine => ipcRenderer.invoke("runtime:start", engine),
+  stop: engine => ipcRenderer.invoke("runtime:stop", engine),
+  setup: options => ipcRenderer.invoke("runtime:setup", options),
+  models: engine => ipcRenderer.invoke("runtime:models", engine),
+  chat: input => ipcRenderer.invoke("runtime:chat", input),
+  runOpenClawAgent: input => ipcRenderer.invoke("runtime:run-openclaw-agent", input),
+  stopOpenClawAgent: () => ipcRenderer.invoke("runtime:stop-openclaw-agent"),
+  startDesktopNode: () => ipcRenderer.invoke("runtime:start-desktop-node"),
+  stopDesktopNode: () => ipcRenderer.invoke("runtime:stop-desktop-node"),
+  pairingState: () => ipcRenderer.invoke("runtime:pairing-state"),
+  approveDevice: requestId => ipcRenderer.invoke("runtime:approve-device", requestId),
+  rejectDevice: requestId => ipcRenderer.invoke("runtime:reject-device", requestId),
+  approveNode: requestId => ipcRenderer.invoke("runtime:approve-node", requestId),
+  rejectNode: requestId => ipcRenderer.invoke("runtime:reject-node", requestId),
+  secureNode: nodeId => ipcRenderer.invoke("runtime:secure-node", nodeId),
+  resolveExecApproval: input => ipcRenderer.invoke("runtime:resolve-exec-approval", input),
+  omniProviders: () => ipcRenderer.invoke("runtime:omni-providers-list"),
+  addOmniProvider: input => ipcRenderer.invoke("runtime:omni-provider-add", input),
+  omniProviderModels: providerId => ipcRenderer.invoke("runtime:omni-provider-models", providerId),
+  omniGroups: () => ipcRenderer.invoke("runtime:omni-groups-list"),
+  omniModels: () => ipcRenderer.invoke("runtime:omni-models-list"),
+  addOmniModel: input => ipcRenderer.invoke("runtime:omni-model-add", input),
+  addOmniGroup: input => ipcRenderer.invoke("runtime:omni-group-add", input),
+  addOmniModelToGroup: input => ipcRenderer.invoke("runtime:omni-group-model-add", input),
+  testOmniModel: modelId => ipcRenderer.invoke("runtime:omni-model-test", modelId),
+  updateOmniProvider: input => ipcRenderer.invoke("runtime:omni-provider-update", input),
+  deleteOmniProvider: providerId => ipcRenderer.invoke("runtime:omni-provider-delete", providerId),
+  updateOmniModel: input => ipcRenderer.invoke("runtime:omni-model-update", input),
+  deleteOmniModel: modelId => ipcRenderer.invoke("runtime:omni-model-delete", modelId),
+  updateOmniGroup: input => ipcRenderer.invoke("runtime:omni-group-update", input),
+  deleteOmniGroup: groupId => ipcRenderer.invoke("runtime:omni-group-delete", groupId),
+  setOmniGroupModelWeight: input => ipcRenderer.invoke("runtime:omni-group-model-weight", input),
+  removeOmniModelFromGroup: input => ipcRenderer.invoke("runtime:omni-group-model-remove", input),
+  omniSettings: () => ipcRenderer.invoke("runtime:omni-settings-get"),
+  updateOmniSettings: input => ipcRenderer.invoke("runtime:omni-settings-update", input),
+  omniLogs: input => ipcRenderer.invoke("runtime:omni-logs", input)
 }));

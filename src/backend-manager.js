@@ -277,7 +277,13 @@ class BackendManager {
         }
       } catch {}
       const managedConfig = {
-        gateway: { mode: "local", bind: "loopback", port, auth: { mode: "token" } },
+        gateway: {
+          mode: "local",
+          bind: "loopback",
+          port,
+          auth: { mode: "token" },
+          nodes: { pairing: { autoApproveLocal: false, sshVerify: false } }
+        },
         agents: {
           defaults: {
             model: {

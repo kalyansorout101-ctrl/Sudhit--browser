@@ -370,8 +370,18 @@ class BackendManager {
     return { ok: false, message: "No configured AI backend completed the request. Switch to Browser copy/paste or check backend settings.", failures };
   }
 
+  async runSetup({ installAirLLM = false } = {}) {
+    const script = this.runtimeFile(path.join("scripts", "setup-backends.ps1"));
+    if (!fs.existsSync(script)) {
+      return { ok: false, message: "Backend setup script was not found. Run it from the SUDHIT source folder." };
+    }
+    const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script];
+    if (installAirLLM) args.push("-InstallAirLLM");
+    return this.launch("setup", "powershell.exe", args, { cwd: this.appPath });
+  }
+
   async shutdown() {
-    await Promise.all(ENGINES.map(engine => this.stop(engine)));
+    await Promise.all(Array.from(this.processes.keys()).map(engine => this.stop(engine)));
   }
 }
 

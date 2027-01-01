@@ -47,6 +47,17 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 .omni-note{font-size:9px;color:#a9a07c;line-height:1.4}
 .omni-section{font-size:9px;color:#99a5b4;font-weight:700;letter-spacing:.4px;margin-top:3px}
 .omni-log{max-height:150px;overflow:auto;white-space:pre-wrap;font:9px/1.5 Consolas,monospace;color:#b5c0ce;background:#0e1319;border:1px solid #303946;border-radius:7px;padding:7px}
+.desktop-control{border:1px solid #654d35;border-radius:10px;background:#1a1714;padding:10px;display:flex;flex-direction:column;gap:7px}
+.desktop-control .desktop-title{font-size:10px;font-weight:800;letter-spacing:.5px;color:#e4c18b}
+.desktop-control .desktop-note{font-size:9px;line-height:1.5;color:#c0ad91}
+.desktop-control .desktop-actions{display:flex;gap:6px}
+.desktop-control button{flex:1;border:1px solid #574936;background:#2b241c;color:#f0dfc4;border-radius:7px;padding:7px 5px;font-size:10px;cursor:pointer}
+.desktop-control button.primary{background:#85602c;border-color:#9b7846;color:#fff}
+.desktop-control button.danger{background:#50272a;border-color:#793e43;color:#ffe2e3}
+.desktop-control select{width:100%;height:30px;background:#11161d;border:1px solid #4a4133;border-radius:7px;color:#f0e3d0;padding:0 8px;font-size:10px}
+.desktop-control pre{max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:9px/1.45 Consolas,monospace;background:#11151a;border:1px solid #4a4133;border-radius:7px;color:#d1c4ae;padding:7px}
+.desktop-control .desktop-sub{font-size:9px;color:#d2b88b;font-weight:700;letter-spacing:.4px}
+
 .omni-inline{display:flex;gap:6px}.omni-inline>*{flex:1;min-width:0}
 .omni-check{display:flex;align-items:center;gap:6px;font-size:10px;color:#aeb8c6}
 .omni-check input{accent-color:#8877e7}
@@ -103,6 +114,39 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
   <button id="runEngine">Run prompt with selected engine</button>
   <button id="runOpenClawAgent" style="width:100%;background:#252d39;color:#e8edf5;border:1px solid #485263;border-radius:8px;padding:9px;font-size:11px;cursor:pointer">Run OpenClaw agent task</button>
   <button id="stopOpenClawAgent" style="width:100%;background:#49252b;color:#ffdfe2;border:1px solid #7a3843;border-radius:8px;padding:8px;font-size:10px;cursor:pointer">STOP OpenClaw + active agent</button>
+  <section class="desktop-control">
+    <div class="desktop-title">WINDOWS DESKTOP CONTROL · EXPERIMENTAL</div>
+    <div class="desktop-note">Opt in by starting this node. Screen snapshots can expose anything visible on your desktop; computer control can click and type. OpenClaw's Windows CUA driver is experimental. Pairing does not happen automatically: approve the device, apply the safe shell policy, then review and approve its command list.</div>
+    <div class="desktop-actions">
+      <button class="primary" id="startDesktopNode">Start desktop node</button>
+      <button class="danger" id="stopDesktopNode">Stop node</button>
+    </div>
+    <div class="desktop-actions"><button id="refreshPairing">Refresh pairing and approvals</button></div>
+    <div class="desktop-sub">STEP 1 · DEVICE CONNECTION</div>
+    <select id="deviceRequestSelect"><option value="">No pending device requests</option></select>
+    <pre id="deviceRequestDetails">Start the desktop node, then refresh this list.</pre>
+    <div class="desktop-actions">
+      <button class="primary" id="approveDevice">Approve device</button>
+      <button class="danger" id="rejectDevice">Reject</button>
+    </div>
+    <div class="desktop-sub">STEP 2 · NODE COMMANDS / COMPUTER CONTROL</div>
+    <select id="nodeRequestSelect"><option value="">No pending node requests</option></select>
+    <pre id="nodeRequestDetails">After device approval, refresh to see the separate command request.</pre>
+    <button id="applySafeNodePolicy">Apply safe shell-approval policy</button>
+    <div class="desktop-actions">
+      <button class="primary" id="approveNodeCommands">Approve listed capabilities</button>
+      <button class="danger" id="rejectNodeCommands">Reject</button>
+    </div>
+    <div class="desktop-sub">PENDING SHELL / TOOL APPROVALS</div>
+    <select id="execApprovalSelect"><option value="">No pending approvals</option></select>
+    <pre id="execApprovalDetails">Commands not on the node allowlist should require a one-time approval.</pre>
+    <div class="desktop-actions">
+      <button class="primary" id="allowExecOnce">Allow once</button>
+      <button class="danger" id="denyExec">Deny</button>
+    </div>
+    <div class="desktop-sub">CONNECTED NODE STATUS</div>
+    <pre id="desktopNodeStatus">Desktop node not started.</pre>
+  </section>
   <div class="omni-config">
     <details>
       <summary>OMNI ROUTER · PROVIDERS, MODELS & GROUPS</summary>

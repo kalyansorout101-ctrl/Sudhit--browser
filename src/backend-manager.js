@@ -470,6 +470,115 @@ class BackendManager {
     return this.omniRequest("/api/models/" + id + "/test", "POST", {});
   }
 
+  async updateOmniProvider(providerId, input = {}) {
+    const id = Number(providerId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a provider.");
+    const body = {};
+    if (typeof input.name === "string" && input.name.trim()) body.name = input.name.trim().slice(0, 100);
+    if (typeof input.baseUrl === "string" && input.baseUrl.trim()) {
+      const baseUrl = input.baseUrl.trim().replace(/\\/+$/, "");
+      let parsed;
+      try { parsed = new URL(baseUrl); } catch { throw new Error("Enter a valid provider API URL."); }
+      const localHttp = parsed.protocol === "http:" && ["127.0.0.1", "localhost", "::1"].includes(parsed.hostname);
+      if (parsed.protocol !== "https:" && !localHttp) throw new Error("Use HTTPS, except for services on this same computer.");
+      body.base_url = baseUrl;
+    }
+    if (typeof input.apiKey === "string" && input.apiKey) body.api_key = input.apiKey.slice(0, 500);
+    if (typeof input.enabled === "boolean") body.enabled = input.enabled;
+    if (!Object.keys(body).length) throw new Error("No provider changes were supplied.");
+    return this.omniRequest("/api/providers/" + id, "PUT", body);
+  }
+
+  async deleteOmniProvider(providerId) {
+    const id = Number(providerId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a provider.");
+    return this.omniRequest("/api/providers/" + id, "DELETE");
+  }
+
+  async updateOmniModel(modelId, input = {}) {
+    const id = Number(modelId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a model.");
+    const body = {};
+    if (Number.isInteger(Number(input.providerId)) && Number(input.providerId) > 0) body.provider_id = Number(input.providerId);
+    if (typeof input.modelId === "string" && input.modelId.trim()) body.model_id = input.modelId.trim().slice(0, 200);
+    if (typeof input.name === "string" && input.name.trim()) body.name = input.name.trim().slice(0, 200);
+    if (typeof input.hasVision === "boolean") body.has_vision = input.hasVision;
+    if (typeof input.enabled === "boolean") body.enabled = input.enabled;
+    if (!Object.keys(body).length) throw new Error("No model changes were supplied.");
+    return this.omniRequest("/api/models/" + id, "PUT", body);
+  }
+
+  async deleteOmniModel(modelId) {
+    const id = Number(modelId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a model.");
+    return this.omniRequest("/api/models/" + id, "DELETE");
+  }
+
+  async updateOmniGroup(groupId, input = {}) {
+    const id = Number(groupId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a group.");
+    const body = {};
+    if (typeof input.name === "string" && input.name.trim()) body.name = input.name.trim().slice(0, 100);
+    if (typeof input.description === "string") body.description = input.description.slice(0, 500);
+    if (["sequential", "random"].includes(input.pollingOrder)) body.polling_order = input.pollingOrder;
+    if (!Object.keys(body).length) throw new Error("No group changes were supplied.");
+    return this.omniRequest("/api/groups/" + id, "PUT", body);
+  }
+
+  async deleteOmniGroup(groupId) {
+    const id = Number(groupId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a group.");
+    return this.omniRequest("/api/groups/" + id, "DELETE");
+  }
+
+  async setOmniGroupModelWeight(groupId, modelId, weight = 1) {
+    const group = Number(groupId);
+    const model = Number(modelId);
+    if (!Number.isInteger(group) || group < 1 || !Number.isInteger(model) || model < 1) {
+      throw new Error("Choose a group and model.");
+    }
+    const safeWeight = Math.max(0, Math.min(100, Math.round(Number(weight) || 0)));
+    return this.omniRequest("/api/groups/" + group + "/models/" + model, "PUT", { weight: safeWeight });
+  }
+
+  async removeOmniModelFromGroup(groupId, modelId) {
+    const group = Number(groupId);
+    const model = Number(modelId);
+    if (!Number.isInteger(group) || group < 1 || !Number.isInteger(model) || model < 1) {
+      throw new Error("Choose a group and model.");
+    }
+    return this.omniRequest("/api/groups/" + group + "/models/" + model, "DELETE");
+  }
+
+  async getOmniSettings() {
+    const settings = await this.omniRequest("/api/settings");
+    const {
+      router_api_keys: _hiddenKeys,
+      api_url: _upstreamApiUrl,
+      ...safeSettings
+    } = settings || {};
+    return { ...safeSettings, api_url: "http://127.0.0.1:" + this.port("omnirouter") + "/v1" };
+  }
+
+  async updateOmniSettings(input = {}) {
+    const body = {};
+    if (typeof input.smart_routing_enabled === "boolean") body.smart_routing_enabled = input.smart_routing_enabled;
+    for (const key of ["routing_model_id", "routing_context_turns", "timeout_s", "auto_disable_duration_min", "auto_disable_threshold"]) {
+      if (Number.isInteger(Number(input[key])) && Number(input[key]) >= 0) body[key] = Number(input[key]);
+    }
+    if (["error", "retry", "next"].includes(input.timeout_action)) body.timeout_action = input.timeout_action;
+    if (typeof input.pin_model_consume_turn === "boolean") body.pin_model_consume_turn = input.pin_model_consume_turn;
+    if (!Object.keys(body).length) throw new Error("No supported OmniRouter settings were supplied.");
+    await this.omniRequest("/api/settings", "PUT", body);
+    return this.getOmniSettings();
+  }
+
+  async listOmniLogs(page = 1, pageSize = 50) {
+    const p = Math.max(1, Math.min(10000, Number(page) || 1));
+    const n = Math.max(1, Math.min(200, Number(pageSize) || 50));
+    return this.omniRequest("/api/logs?page=" + p + "&page_size=" + n);
+  }
+
   async models(engine) {
     if (engine === "airllm") return [{ id: this.config.airllmModel || "airllm-local", object: "model" }];
     if (engine === "openclaw") {

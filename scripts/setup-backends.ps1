@@ -2,7 +2,8 @@ param(
   [switch]$InstallAirLLM
 )
 $ErrorActionPreference = "Stop"
-$Root = Join-Path $env:APPDATA "sudhit-browser\backends"
+$UserData = if ($env:SUDHIT_USER_DATA_DIR) { $env:SUDHIT_USER_DATA_DIR } else { Join-Path $env:APPDATA "sudhit-browser" }
+$Root = Join-Path $UserData "backends"
 $OpenClaw = Join-Path $Root "openclaw"
 $Omni = Join-Path $Root "omnirouter"
 $Air = Join-Path $Root "airllm"

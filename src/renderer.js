@@ -665,7 +665,7 @@ document.getElementById("omniUpdateModel").addEventListener("click", async () =>
   if (!modelId) return setOmniStatus("Select a configured model first.");
   try {
     await window.sudhitRuntime.updateOmniModel({
-      modelId,
+      id: modelId,
       providerId: omniProviderSelect.value,
       modelId: document.getElementById("omniModelId").value,
       name: document.getElementById("omniModelName").value,

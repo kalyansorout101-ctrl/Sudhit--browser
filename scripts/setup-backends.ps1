@@ -2,6 +2,7 @@ param(
   [switch]$InstallAirLLM
 )
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $UserData = if ($env:SUDHIT_USER_DATA_DIR) { $env:SUDHIT_USER_DATA_DIR } else { Join-Path $env:APPDATA "sudhit-browser" }
 $Root = Join-Path $UserData "backends"
 $OpenClaw = Join-Path $Root "openclaw"
@@ -38,10 +39,12 @@ New-Item -ItemType Directory -Force -Path $OpenClawState | Out-Null
 $env:OPENCLAW_STATE_DIR = $OpenClawState
 $env:OPENCLAW_CONFIG_PATH = $OpenClawConfig
 $env:OPENCLAW_GATEWAY_PORT = "18789"
-@{
+$OpenClawBootstrap = @{
   gateway = @{ mode = "local" }
   plugins = @{ entries = @{ "browser" = @{ enabled = $true }; "cua-computer" = @{ enabled = $true } } }
-} | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 $OpenClawConfig
+} | ConvertTo-Json -Depth 8
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($OpenClawConfig, $OpenClawBootstrap, $Utf8NoBom)
 Write-Host "Checking OpenClaw CUA Computer driver support..." -ForegroundColor Yellow
 & node $OpenClawMjs doctor --lint --only cua-computer/driver-artifacts
 if ($LASTEXITCODE -ne 0) {

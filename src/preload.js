@@ -1,17 +1,12 @@
 "use strict";
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("sudhitAI", Object.freeze({
-  listProviders: () => ipcRenderer.invoke("ai:list-providers"),
-  open: (providerId) => ipcRenderer.invoke("ai:open", providerId),
-  openAll: () => ipcRenderer.invoke("ai:open-all"),
-  send: (providerId, prompt) => ipcRenderer.invoke("ai:send", { id: providerId, prompt }),
-  collect: (providerId) => ipcRenderer.invoke("ai:collect", providerId),
-  runCouncil: (prompt, providerIds) => ipcRenderer.invoke("ai:run-council", { prompt, ids: providerIds }),
-  onProgress: (callback) => {
-    if (typeof callback !== "function") return () => {};
-    const listener = (_event, detail) => callback(detail);
-    ipcRenderer.on("ai:progress", listener);
-    return () => ipcRenderer.removeListener("ai:progress", listener);
-  }
+contextBridge.exposeInMainWorld("sudhitRuntime", Object.freeze({
+  status: () => ipcRenderer.invoke("runtime:status"),
+  preferences: () => ipcRenderer.invoke("runtime:preferences"),
+  savePreferences: preferences => ipcRenderer.invoke("runtime:save-preferences", preferences),
+  start: engine => ipcRenderer.invoke("runtime:start", engine),
+  stop: engine => ipcRenderer.invoke("runtime:stop", engine),
+  models: engine => ipcRenderer.invoke("runtime:models", engine),
+  chat: input => ipcRenderer.invoke("runtime:chat", input)
 }));

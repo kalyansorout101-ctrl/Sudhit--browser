@@ -268,4 +268,52 @@ runEngineButton.addEventListener("click", async () => {
   }
 });
 
+
+document.getElementById("loadModels").addEventListener("click", async () => {
+  const engine = engineSelect.value;
+  if (!["openclaw", "omnirouter", "airllm"].includes(engine)) {
+    showEngineMessage("Choose an API or local engine to load its model list.");
+    return;
+  }
+  const button = document.getElementById("loadModels");
+  button.disabled = true;
+  try {
+    const models = await window.sudhitRuntime.models(engine);
+    const list = document.getElementById("modelSuggestions");
+    list.replaceChildren();
+    for (const item of models) {
+      const option = document.createElement("option");
+      option.value = item.id || item.name || "";
+      option.label = item.owned_by || item.object || "";
+      if (option.value) list.appendChild(option);
+    }
+    showEngineMessage(models.length + " model(s) available from " + engine + ". Select or type a model ID.");
+  } catch (error) {
+    showEngineMessage("Could not load models: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("installEngines").addEventListener("click", async () => {
+  if (!window.sudhitRuntime) return showEngineMessage("Runtime bridge unavailable.");
+  const installAirLLM = document.getElementById("installAirLLM").checked;
+  const confirmed = window.confirm(
+    "Install OpenClaw and OmniRouter into SUDHIT's local application data folder?" +
+    (installAirLLM ? "\n\nThis will also install AirLLM and its Python dependencies. Model weights are not downloaded yet." : "\n\nAirLLM will remain optional and can be installed later.") +
+    "\n\nThis downloads software and dependencies from their upstream repositories."
+  );
+  if (!confirmed) return;
+  const button = document.getElementById("installEngines");
+  button.disabled = true;
+  try {
+    const result = await window.sudhitRuntime.setup({ installAirLLM });
+    showEngineMessage(result.message + (result.logPath ? "\nLog: " + result.logPath : ""));
+  } catch (error) {
+    showEngineMessage("Setup could not start: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 void loadEnginePreferences();

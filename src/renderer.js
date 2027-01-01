@@ -317,3 +317,211 @@ document.getElementById("installEngines").addEventListener("click", async () => 
 });
 
 void loadEnginePreferences();
+
+const runOpenClawAgentButton = document.getElementById("runOpenClawAgent");
+const stopOpenClawAgentButton = document.getElementById("stopOpenClawAgent");
+
+runOpenClawAgentButton.addEventListener("click", async () => {
+  const prompt = document.getElementById("prompt").value.trim();
+  if (!prompt) {
+    showEngineMessage("Enter an OpenClaw agent task first.");
+    document.getElementById("prompt").focus();
+    return;
+  }
+  if (!window.sudhitRuntime) return showEngineMessage("Runtime bridge unavailable.");
+  const approved = window.confirm(
+    "Run this task through the local OpenClaw agent?\n\nThe agent can use the tools enabled in its configuration, which may include file access, browser interaction and computer control. Shell commands should follow OpenClaw's approval policy. Only continue with a task you understand.\n\nA STOP control is available in this panel."
+  );
+  if (!approved) return;
+  runOpenClawAgentButton.disabled = true;
+  runOpenClawAgentButton.textContent = "Agent working…";
+  showEngineMessage("OpenClaw agent is working. This may take several minutes.");
+  try {
+    await saveEnginePreferences();
+    const result = await window.sudhitRuntime.runOpenClawAgent({
+      prompt,
+      model: modelName.value.trim(),
+      timeoutSeconds: 300
+    });
+    if (result.ok) {
+      document.getElementById("reply").value = result.text || "OpenClaw completed the run without a text reply.";
+      showEngineMessage("OpenClaw agent task completed. Review its actions and result before accepting changes.");
+    } else {
+      showEngineMessage(result.message + (result.stderr ? "\n" + result.stderr : ""));
+    }
+  } catch (error) {
+    showEngineMessage("OpenClaw agent failed: " + error.message);
+  } finally {
+    runOpenClawAgentButton.disabled = false;
+    runOpenClawAgentButton.textContent = "Run OpenClaw agent task";
+  }
+});
+
+stopOpenClawAgentButton.addEventListener("click", async () => {
+  if (!window.sudhitRuntime) return showEngineMessage("Runtime bridge unavailable.");
+  stopOpenClawAgentButton.disabled = true;
+  try {
+    const result = await window.sudhitRuntime.stopOpenClawAgent();
+    showEngineMessage(result.message);
+  } catch (error) {
+    showEngineMessage("STOP request failed: " + error.message);
+  } finally {
+    stopOpenClawAgentButton.disabled = false;
+  }
+});
+
+const omniStatus = document.getElementById("omniStatus");
+const omniProviderSelect = document.getElementById("omniProviderSelect");
+const omniGroupSelect = document.getElementById("omniGroupSelect");
+const omniModelSelect = document.getElementById("omniModelSelect");
+const omniModelOptions = document.getElementById("omniModelOptions");
+
+function setOmniStatus(message) {
+  omniStatus.textContent = message;
+}
+
+function setOptions(select, items, placeholder, valueField, labelFn) {
+  const previous = select.value;
+  select.replaceChildren();
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = placeholder;
+  select.appendChild(first);
+  for (const item of items) {
+    const option = document.createElement("option");
+    option.value = String(item[valueField]);
+    option.textContent = labelFn(item);
+    select.appendChild(option);
+  }
+  if (items.some(item => String(item[valueField]) === previous)) select.value = previous;
+}
+
+async function refreshOmniManagement() {
+  if (!window.sudhitRuntime) return;
+  try {
+    const [providers, groups, models] = await Promise.all([
+      window.sudhitRuntime.omniProviders(),
+      window.sudhitRuntime.omniGroups(),
+      window.sudhitRuntime.omniModels()
+    ]);
+    setOptions(omniProviderSelect, providers, "Select a provider", "id",
+      p => p.name + " · " + p.model_count + " model(s)");
+    setOptions(omniGroupSelect, groups, "Select a group", "id",
+      g => g.name + (g.is_default ? " · default" : ""));
+    setOptions(omniModelSelect, models, "Select a configured model", "id",
+      m => m.name + " · " + m.model_id);
+    setOmniStatus(providers.length + " provider(s), " + models.length + " model(s), " + groups.length + " group(s).");
+  } catch (error) {
+    setOmniStatus("OmniRouter setup required: " + error.message);
+  }
+}
+
+document.getElementById("omniAddProvider").addEventListener("click", async () => {
+  const name = document.getElementById("omniProviderName").value.trim();
+  const baseUrl = document.getElementById("omniProviderUrl").value.trim();
+  const apiKeyInput = document.getElementById("omniProviderKey");
+  const apiKey = apiKeyInput.value;
+  if (!name || !baseUrl || !apiKey) {
+    setOmniStatus("Enter provider name, base URL and its API key.");
+    return;
+  }
+  const confirmSave = window.confirm(
+    "Save this provider in OmniRouter? The upstream API key is stored in OmniRouter's local SQLite database in plaintext."
+  );
+  if (!confirmSave) return;
+  const button = document.getElementById("omniAddProvider");
+  button.disabled = true;
+  try {
+    const result = await window.sudhitRuntime.addOmniProvider({ name, baseUrl, apiKey });
+    apiKeyInput.value = "";
+    document.getElementById("omniProviderName").value = "";
+    document.getElementById("omniProviderUrl").value = "";
+    setOmniStatus("Saved provider " + result.name + ". The key field has been cleared.");
+    await refreshOmniManagement();
+    if (result.id) omniProviderSelect.value = String(result.id);
+  } catch (error) {
+    setOmniStatus("Provider was not saved: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("omniFetchModels").addEventListener("click", async () => {
+  const providerId = omniProviderSelect.value;
+  if (!providerId) return setOmniStatus("Select a provider first.");
+  const button = document.getElementById("omniFetchModels");
+  button.disabled = true;
+  try {
+    const result = await window.sudhitRuntime.omniProviderModels(providerId);
+    const models = Array.isArray(result.models) ? result.models : [];
+    setOptions(omniModelOptions, models, "Choose a fetched model ID", "id",
+      m => m.id + (m.owned_by ? " · " + m.owned_by : ""));
+    setOmniStatus(models.length + " upstream model ID(s) found.");
+  } catch (error) {
+    setOmniStatus("Could not fetch model IDs: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+omniModelOptions.addEventListener("change", () => {
+  const id = omniModelOptions.value;
+  if (id) {
+    document.getElementById("omniModelId").value = id;
+    if (!document.getElementById("omniModelName").value.trim()) {
+      document.getElementById("omniModelName").value = id;
+    }
+  }
+});
+
+document.getElementById("omniAddModel").addEventListener("click", async () => {
+  const providerId = omniProviderSelect.value;
+  const modelId = document.getElementById("omniModelId").value.trim();
+  const name = document.getElementById("omniModelName").value.trim() || modelId;
+  const button = document.getElementById("omniAddModel");
+  button.disabled = true;
+  try {
+    const result = await window.sudhitRuntime.addOmniModel({
+      providerId, modelId, name,
+      hasVision: document.getElementById("omniModelVision").checked
+    });
+    setOmniStatus("Added model " + result.name + ". Add it to a model group to include it in automatic routing.");
+    await refreshOmniManagement();
+    if (result.id) omniModelSelect.value = String(result.id);
+  } catch (error) {
+    setOmniStatus("Model was not added: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("omniAddGroup").addEventListener("click", async () => {
+  const input = document.getElementById("omniGroupName");
+  const name = input.value.trim();
+  if (!name) return setOmniStatus("Enter a name for the new group.");
+  try {
+    const result = await window.sudhitRuntime.addOmniGroup({ name });
+    input.value = "";
+    setOmniStatus("Created group " + result.name + ".");
+    await refreshOmniManagement();
+    if (result.id) omniGroupSelect.value = String(result.id);
+  } catch (error) {
+    setOmniStatus("Group was not created: " + error.message);
+  }
+});
+
+document.getElementById("omniAttachModel").addEventListener("click", async () => {
+  const groupId = omniGroupSelect.value;
+  const modelId = omniModelSelect.value;
+  if (!groupId || !modelId) return setOmniStatus("Select both a group and a configured model.");
+  try {
+    await window.sudhitRuntime.addOmniModelToGroup({ groupId, modelId, weight: 1 });
+    setOmniStatus("Model added to the selected group with weight 1.");
+    await refreshOmniManagement();
+  } catch (error) {
+    setOmniStatus("Could not add model to group: " + error.message);
+  }
+});
+
+void refreshOmniManagement();
+

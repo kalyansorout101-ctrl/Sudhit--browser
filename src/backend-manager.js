@@ -127,7 +127,9 @@ class BackendManager {
       airPython: path.join(airDir, ".venv", "Scripts", "python.exe"),
       airServer: this.runtimeFile(path.join("runtime", "airllm", "server.py")),
       openclawState: path.join(this.userDataPath, "openclaw-state"),
-      openclawConfig: path.join(this.userDataPath, "openclaw-managed.json")
+      openclawNodeState: path.join(this.userDataPath, "openclaw-node-state"),
+      openclawConfig: path.join(this.userDataPath, "openclaw-managed.json"),
+      nodeApprovalsFile: path.join(this.userDataPath, "openclaw-node-approvals.json")
     };
   }
 
@@ -586,6 +588,215 @@ class BackendManager {
     return this.omniRequest("/api/logs?page=" + p + "&page_size=" + n);
   }
 
+  async runOpenClawCli(args, { timeoutMs = 20000, maxOutput = 1000000 } = {}) {
+    const p = this.paths();
+    const env = {
+      ...process.env,
+      OPENCLAW_STATE_DIR: p.openclawState,
+      OPENCLAW_CONFIG_PATH: p.openclawConfig,
+      OPENCLAW_GATEWAY_TOKEN: await this.getOpenClawToken(),
+      OPENCLAW_GATEWAY_PORT: String(this.port("openclaw"))
+    };
+    return new Promise(resolve => {
+      let stdout = "";
+      let stderr = "";
+      let done = false;
+      const child = spawn("node", [p.openclawMjs, ...args], {
+        cwd: p.openclawDir,
+        env,
+        windowsHide: true,
+        shell: false,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      const finish = result => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(result);
+      };
+      const timer = setTimeout(() => {
+        child.kill();
+        finish({ ok: false, code: null, message: "OpenClaw CLI command timed out.", stdout: stdout.slice(-maxOutput), stderr: stderr.slice(-20000) });
+      }, timeoutMs);
+      child.stdout.on("data", chunk => {
+        stdout += chunk.toString("utf8");
+        if (stdout.length > maxOutput) {
+          child.kill();
+          finish({ ok: false, code: null, message: "OpenClaw CLI output exceeded its size limit." });
+        }
+      });
+      child.stderr.on("data", chunk => {
+        stderr += chunk.toString("utf8");
+        if (stderr.length > 200000) stderr = stderr.slice(-200000);
+      });
+      child.once("error", error => finish({ ok: false, code: null, message: error.message, stderr }));
+      child.once("exit", code => {
+        if (done) return;
+        const trimmed = stdout.trim();
+        let data = null;
+        try { data = JSON.parse(trimmed); } catch {
+          const first = trimmed.indexOf("{");
+          const last = trimmed.lastIndexOf("}");
+          if (first >= 0 && last > first) {
+            try { data = JSON.parse(trimmed.slice(first, last + 1)); } catch {}
+          }
+        }
+        finish({
+          ok: code === 0,
+          code,
+          data,
+          stdout: stdout.slice(-maxOutput),
+          stderr: stderr.slice(-20000),
+          message: code === 0 ? "ok" : (stderr.trim() || stdout.trim() || "OpenClaw CLI exited with code " + code)
+        });
+      });
+    });
+  }
+
+  async getOpenClawPairingState() {
+    const [devices, nodeRequests, nodes, approvals] = await Promise.all([
+      this.runOpenClawCli(["devices", "list", "--json"]),
+      this.runOpenClawCli(["nodes", "pending", "--json"]),
+      this.runOpenClawCli(["nodes", "status", "--json"]),
+      this.runOpenClawCli(["approvals", "pending", "--json"])
+    ]);
+    const devicePending = devices.data?.pending || [];
+    const pairedDevices = devices.data?.paired || [];
+    const pendingNodes = Array.isArray(nodeRequests.data) ? nodeRequests.data : [];
+    const nodeList = Array.isArray(nodes.data?.nodes) ? nodes.data.nodes : [];
+    const pendingApprovals = Array.isArray(approvals.data?.approvals) ? approvals.data.approvals : [];
+    return {
+      ok: devices.ok && nodeRequests.ok && nodes.ok,
+      deviceRequests: devicePending,
+      pairedDevices,
+      nodeRequests: pendingNodes,
+      nodes: nodeList,
+      approvals: pendingApprovals,
+      errors: [devices, nodeRequests, nodes, approvals]
+        .filter(x => !x.ok)
+        .map(x => x.message || x.stderr || "An OpenClaw status command failed.")
+    };
+  }
+
+  async startDesktopNode() {
+    if (!(await this.checkHttp("openclaw")).running) {
+      return { ok: false, message: "Start the OpenClaw Gateway before starting the desktop node." };
+    }
+    const existing = this.processes.get("desktop-node");
+    if (existing && existing.exitCode === null && !existing.killed) {
+      return { ok: true, message: "SUDHIT desktop node is already running.", pid: existing.pid };
+    }
+    const p = this.paths();
+    fs.mkdirSync(p.openclawNodeState, { recursive: true });
+    return this.launch("desktop-node", "node", [
+      p.openclawMjs, "node", "run",
+      "--host", "127.0.0.1",
+      "--port", String(this.port("openclaw")),
+      "--display-name", "SUDHIT Windows Desktop",
+      "--auth-from-env"
+    ], {
+      cwd: p.openclawDir,
+      env: {
+        OPENCLAW_STATE_DIR: p.openclawNodeState,
+        OPENCLAW_CONFIG_PATH: p.openclawConfig,
+        OPENCLAW_GATEWAY_TOKEN: await this.getOpenClawToken(),
+        OPENCLAW_GATEWAY_PORT: String(this.port("openclaw"))
+      }
+    });
+  }
+
+  async approveOpenClawDevice(requestId) {
+    const id = typeof requestId === "string" ? requestId.trim() : "";
+    if (!id || id.length > 200) return { ok: false, message: "Invalid device request ID." };
+    const state = await this.getOpenClawPairingState();
+    if (!state.deviceRequests.some(item => item.requestId === id)) {
+      return { ok: false, message: "That device request is no longer pending. Refresh the list and inspect the latest request." };
+    }
+    return this.runOpenClawCli(["devices", "approve", id, "--json"]);
+  }
+
+  async rejectOpenClawDevice(requestId) {
+    const id = typeof requestId === "string" ? requestId.trim() : "";
+    if (!id || id.length > 200) return { ok: false, message: "Invalid device request ID." };
+    const state = await this.getOpenClawPairingState();
+    if (!state.deviceRequests.some(item => item.requestId === id)) {
+      return { ok: false, message: "That device request is no longer pending. Refresh the list." };
+    }
+    return this.runOpenClawCli(["devices", "reject", id, "--json"]);
+  }
+
+  async approveOpenClawNode(requestId) {
+    const id = typeof requestId === "string" ? requestId.trim() : "";
+    if (!id || id.length > 200) return { ok: false, message: "Invalid node command request ID." };
+    const state = await this.getOpenClawPairingState();
+    const request = state.nodeRequests.find(item => item.requestId === id);
+    if (!request) return { ok: false, message: "That node command request is no longer pending. Refresh and inspect the new request." };
+    const commands = Array.isArray(request.commands) ? request.commands : [];
+    const hasComputer = commands.includes("computer.act");
+    const hasScreen = commands.includes("screen.snapshot");
+    if (!hasComputer || !hasScreen) {
+      return {
+        ok: false,
+        message: "The request does not include both computer.act and screen.snapshot. It will not be approved as desktop-control access.",
+        commands
+      };
+    }
+    return this.runOpenClawCli(["nodes", "approve", id, "--json"]);
+  }
+
+  async rejectOpenClawNode(requestId) {
+    const id = typeof requestId === "string" ? requestId.trim() : "";
+    if (!id || id.length > 200) return { ok: false, message: "Invalid node request ID." };
+    const state = await this.getOpenClawPairingState();
+    if (!state.nodeRequests.some(item => item.requestId === id)) {
+      return { ok: false, message: "That node request is no longer pending. Refresh the list." };
+    }
+    return this.runOpenClawCli(["nodes", "reject", id, "--json"]);
+  }
+
+  async setSafeNodeExecPolicy(nodeId) {
+    const id = typeof nodeId === "string" ? nodeId.trim() : "";
+    if (!id || id.length > 200) return { ok: false, message: "Invalid node ID." };
+    const state = await this.getOpenClawPairingState();
+    const known = state.nodes.some(node => node.nodeId === id) ||
+      state.nodeRequests.some(node => node.nodeId === id) ||
+      state.pairedDevices.some(device => device.deviceId === id);
+    if (!known) return { ok: false, message: "The selected node is not known to this Gateway. Refresh pairing status." };
+
+    const p = this.paths();
+    const policy = {
+      version: 1,
+      defaults: {
+        security: "allowlist",
+        ask: "on-miss",
+        askFallback: "deny",
+        allowAlways: false,
+        autoAllowSkills: false
+      },
+      agents: {}
+    };
+    fs.writeFileSync(p.nodeApprovalsFile, JSON.stringify(policy, null, 2), { encoding: "utf8", mode: 0o600 });
+    return this.runOpenClawCli(["approvals", "set", "--node", id, "--file", p.nodeApprovalsFile, "--json"]);
+  }
+
+  async resolveOpenClawApproval(approvalId, decision) {
+    const id = typeof approvalId === "string" ? approvalId.trim() : "";
+    if (!id || id.length > 200) return { ok: false, message: "Invalid approval request ID." };
+    if (!["allow-once", "deny"].includes(decision)) {
+      return { ok: false, message: "Only Allow once or Deny is available from SUDHIT." };
+    }
+    const state = await this.getOpenClawPairingState();
+    if (!state.approvals.some(item => item.id === id)) {
+      return { ok: false, message: "That approval is no longer pending. Refresh the list." };
+    }
+    return this.runOpenClawCli(["approvals", "resolve", id, decision, "--json"]);
+  }
+
+  async stopDesktopNode() {
+    const result = await this.stop("desktop-node");
+    return { ...result, message: result.ok ? "Desktop node stop requested." : result.message };
+  }
+
   async models(engine) {
     if (engine === "airllm") return [{ id: this.config.airllmModel || "airllm-local", object: "model" }];
     if (engine === "openclaw") {
@@ -622,10 +833,11 @@ class BackendManager {
 
   async stopOpenClawAgent() {
     const agentResult = await this.stop("openclaw-agent");
+    const nodeResult = await this.stop("desktop-node");
     const gatewayResult = await this.stop("openclaw");
     return {
-      ok: Boolean(agentResult.ok && gatewayResult.ok),
-      message: "STOP requested. The OpenClaw Gateway and current agent client are being terminated. Check the desktop if a separate app process was already launched."
+      ok: Boolean(agentResult.ok && nodeResult.ok && gatewayResult.ok),
+      message: "STOP requested for the SUDHIT-managed OpenClaw agent, desktop node and Gateway. It cannot undo completed actions or guarantee termination of a detached application."
     };
   }
 

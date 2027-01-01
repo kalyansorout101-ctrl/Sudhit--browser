@@ -129,7 +129,8 @@ class BackendManager {
       openclawState: path.join(this.userDataPath, "openclaw-state"),
       openclawNodeState: path.join(this.userDataPath, "openclaw-node-state"),
       openclawConfig: path.join(this.userDataPath, "openclaw-managed.json"),
-      nodeApprovalsFile: path.join(this.userDataPath, "openclaw-node-approvals.json")
+      nodeApprovalsFile: path.join(this.userDataPath, "openclaw-node-approvals.json"),
+      nodeApprovalsMarker: path.join(this.userDataPath, "openclaw-node-approvals-applied.json")
     };
   }
 
@@ -740,6 +741,11 @@ class BackendManager {
     const commands = Array.isArray(request.commands) ? request.commands : [];
     const hasComputer = commands.includes("computer.act");
     const hasScreen = commands.includes("screen.snapshot");
+    let safePolicy = null;
+    try { safePolicy = JSON.parse(fs.readFileSync(this.paths().nodeApprovalsMarker, "utf8")); } catch {}
+    if (!safePolicy || safePolicy.nodeId !== request.nodeId) {
+      return { ok: false, message: "Apply SUDHIT's safe shell-approval policy to this exact node before approving its command surface." };
+    }
     if (!hasComputer || !hasScreen) {
       return {
         ok: false,
@@ -782,7 +788,11 @@ class BackendManager {
       agents: {}
     };
     fs.writeFileSync(p.nodeApprovalsFile, JSON.stringify(policy, null, 2), { encoding: "utf8", mode: 0o600 });
-    return this.runOpenClawCli(["approvals", "set", "--node", id, "--file", p.nodeApprovalsFile, "--json"]);
+    const result = await this.runOpenClawCli(["approvals", "set", "--node", id, "--file", p.nodeApprovalsFile, "--json"]);
+    if (result.ok) {
+      fs.writeFileSync(p.nodeApprovalsMarker, JSON.stringify({ nodeId: id, updatedAt: Date.now(), policy: "allowlist+ask-on-miss+deny-fallback" }), { encoding: "utf8", mode: 0o600 });
+    }
+    return result;
   }
 
   async resolveOpenClawApproval(approvalId, decision) {

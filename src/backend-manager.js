@@ -416,15 +416,13 @@ class BackendManager {
     let chosenModel = model || this.config.model || "auto";
     if (engine === "openclaw") {
       headers.Authorization = "Bearer " + await this.getOpenClawToken();
-      chosenModel = model || "openclaw/default";
+      headers["x-openclaw-model"] = model || this.config.model || "omnirouter/auto";
+      chosenModel = "openclaw/default";
     } else if (engine === "omnirouter") {
       const key = this.readOmniKey();
       if (!key) throw new Error("OmniRouter has not created its local API token yet.");
       headers.Authorization = "Bearer " + key;
       chosenModel = model || "auto";
-    } else if (engine === "openclaw") {
-      headers["x-openclaw-model"] = model || this.config.model || "omnirouter/auto";
-      chosenModel = "openclaw/default";
     } else if (engine === "airllm") {
       chosenModel = this.config.airllmModel || model;
       if (!chosenModel) throw new Error("No AirLLM model is configured.");

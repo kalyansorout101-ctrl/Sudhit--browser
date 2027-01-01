@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("sudhitRuntime", Object.freeze({
   addOmniProvider: input => ipcRenderer.invoke("runtime:omni-provider-add", input),
   omniProviderModels: providerId => ipcRenderer.invoke("runtime:omni-provider-models", providerId),
   omniGroups: () => ipcRenderer.invoke("runtime:omni-groups-list"),
+  omniModels: () => ipcRenderer.invoke("runtime:omni-models-list"),
   addOmniModel: input => ipcRenderer.invoke("runtime:omni-model-add", input),
   addOmniGroup: input => ipcRenderer.invoke("runtime:omni-group-add", input),
   addOmniModelToGroup: input => ipcRenderer.invoke("runtime:omni-group-model-add", input),

@@ -1,0 +1,366 @@
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { spawn } = require("node:child_process");
+
+const ENGINES = ["openclaw", "omnirouter", "airllm"];
+const DEFAULTS = Object.freeze({
+  version: 1,
+  primaryBackend: "browser",
+  autoFallback: true,
+  model: "",
+  airllmModel: "",
+  ports: { openclaw: 18789, omnirouter: 9090, airllm: 8767 }
+});
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function safePort(value, fallback) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : fallback;
+}
+
+class BackendManager {
+  constructor({ userDataPath, resourcesPath, appPath, encryptSecret, decryptSecret }) {
+    this.userDataPath = userDataPath;
+    this.resourcesPath = resourcesPath;
+    this.appPath = appPath;
+    this.encryptSecret = encryptSecret;
+    this.decryptSecret = decryptSecret;
+    this.root = path.join(userDataPath, "backends");
+    this.configPath = path.join(userDataPath, "backend-preferences.json");
+    this.logRoot = path.join(userDataPath, "logs", "backends");
+    this.processes = new Map();
+    this.tokens = new Map();
+    this.config = this.loadConfig();
+    fs.mkdirSync(this.root, { recursive: true });
+    fs.mkdirSync(this.logRoot, { recursive: true });
+  }
+
+  loadConfig() {
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.configPath, "utf8"));
+      return {
+        ...DEFAULTS,
+        ...saved,
+        ports: { ...DEFAULTS.ports, ...(saved.ports || {}) }
+      };
+    } catch {
+      return JSON.parse(JSON.stringify(DEFAULTS));
+    }
+  }
+
+  saveConfig() {
+    const temp = this.configPath + ".tmp";
+    fs.writeFileSync(temp, JSON.stringify(this.config, null, 2), { encoding: "utf8", mode: 0o600 });
+    fs.renameSync(temp, this.configPath);
+  }
+
+  getPreferences() {
+    return {
+      primaryBackend: this.config.primaryBackend,
+      autoFallback: Boolean(this.config.autoFallback),
+      model: this.config.model || "",
+      airllmModel: this.config.airllmModel || ""
+    };
+  }
+
+  updatePreferences(input = {}) {
+    const allowed = ["browser", "openclaw", "omnirouter", "airllm", "auto"];
+    if (allowed.includes(input.primaryBackend)) this.config.primaryBackend = input.primaryBackend;
+    if (typeof input.autoFallback === "boolean") this.config.autoFallback = input.autoFallback;
+    if (typeof input.model === "string") this.config.model = input.model.slice(0, 200);
+    if (typeof input.airllmModel === "string") this.config.airllmModel = input.airllmModel.slice(0, 200);
+    this.saveConfig();
+    return this.getPreferences();
+  }
+
+  port(engine) {
+    return safePort(this.config.ports?.[engine], DEFAULTS.ports[engine]);
+  }
+
+  runtimeFile(relativePath) {
+    if (process.resourcesPath && this.resourcesPath && this.resourcesPath === process.resourcesPath) {
+      return path.join(this.resourcesPath, relativePath);
+    }
+    return path.join(this.appPath, relativePath);
+  }
+
+  async getOpenClawToken() {
+    if (this.tokens.has("openclaw")) return this.tokens.get("openclaw");
+    let token = "";
+    const encrypted = this.config.openclawTokenEncrypted;
+    if (encrypted && typeof this.decryptSecret === "function") {
+      try { token = this.decryptSecret(Buffer.from(encrypted, "base64")); } catch {}
+    }
+    if (!token) {
+      token = crypto.randomBytes(32).toString("hex");
+      if (typeof this.encryptSecret === "function") {
+        try {
+          const value = this.encryptSecret(token);
+          if (value) {
+            this.config.openclawTokenEncrypted = Buffer.from(value).toString("base64");
+            this.saveConfig();
+          }
+        } catch {}
+      }
+    }
+    this.tokens.set("openclaw", token);
+    return token;
+  }
+
+  paths() {
+    const openclawDir = path.join(this.root, "openclaw");
+    const omniDir = path.join(this.root, "omnirouter");
+    const airDir = path.join(this.root, "airllm");
+    return {
+      openclawMjs: path.join(openclawDir, "node_modules", "openclaw", "openclaw.mjs"),
+      omniDir,
+      omniPython: path.join(omniDir, ".venv", "Scripts", "python.exe"),
+      omniLauncher: path.join(omniDir, "sudhit_headless.py"),
+      airDir,
+      airPython: path.join(airDir, ".venv", "Scripts", "python.exe"),
+      airServer: this.runtimeFile(path.join("runtime", "airllm", "server.py")),
+      openclawState: path.join(this.userDataPath, "openclaw-state"),
+      openclawConfig: path.join(this.userDataPath, "openclaw-managed.json")
+    };
+  }
+
+  async checkHttp(engine) {
+    const port = this.port(engine);
+    try {
+      let url;
+      const headers = {};
+      if (engine === "openclaw") {
+        url = "http://127.0.0.1:" + port + "/v1/models";
+        headers.Authorization = "Bearer " + await this.getOpenClawToken();
+      } else if (engine === "omnirouter") {
+        url = "http://127.0.0.1:" + port + "/v1/models";
+        const key = this.readOmniKey();
+        if (key) headers.Authorization = "Bearer " + key;
+      } else {
+        url = "http://127.0.0.1:" + port + "/health";
+      }
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(1800) });
+      if (!response.ok) return { installed: this.isInstalled(engine), running: false, message: "HTTP " + response.status };
+      const data = await response.json().catch(() => ({}));
+      return { installed: this.isInstalled(engine), running: true, message: "Connected", data };
+    } catch (error) {
+      return {
+        installed: this.isInstalled(engine),
+        running: false,
+        message: this.processes.has(engine) ? "Starting…" : "Not running"
+      };
+    }
+  }
+
+  isInstalled(engine) {
+    const p = this.paths();
+    if (engine === "openclaw") return fs.existsSync(p.openclawMjs);
+    if (engine === "omnirouter") return fs.existsSync(path.join(p.omniDir, "backend", "main.py")) && fs.existsSync(p.omniPython);
+    return fs.existsSync(p.airPython) && fs.existsSync(p.airServer);
+  }
+
+  readOmniKey() {
+    const keyPath = path.join(this.paths().omniDir, "data", "api_key.txt");
+    try { return fs.readFileSync(keyPath, "utf8").trim(); } catch { return ""; }
+  }
+
+  async status() {
+    const entries = await Promise.all(ENGINES.map(async engine => [engine, await this.checkHttp(engine)]));
+    return {
+      engines: Object.fromEntries(entries),
+      preferences: this.getPreferences(),
+      installRoot: this.root
+    };
+  }
+
+  launch(engine, command, args, options = {}) {
+    const existing = this.processes.get(engine);
+    if (existing && existing.exitCode === null && !existing.killed) {
+      return { ok: true, message: engine + " is already starting or running." };
+    }
+    const logPath = path.join(this.logRoot, engine + ".log");
+    const log = fs.createWriteStream(logPath, { flags: "a" });
+    let child;
+    try {
+      child = spawn(command, args, {
+        cwd: options.cwd || this.root,
+        env: { ...process.env, ...(options.env || {}) },
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+        shell: false
+      });
+    } catch (error) {
+      log.end();
+      return { ok: false, message: "Could not start " + engine + ": " + error.message };
+    }
+    child.stdout.on("data", chunk => log.write(chunk));
+    child.stderr.on("data", chunk => log.write(chunk));
+    child.on("error", error => log.write("\n[process error] " + error.message + "\n"));
+    child.on("exit", (code, signal) => {
+      log.write("\n[exit] code=" + code + " signal=" + signal + "\n");
+      log.end();
+      if (this.processes.get(engine) === child) this.processes.delete(engine);
+    });
+    this.processes.set(engine, child);
+    return { ok: true, message: engine + " startup requested.", pid: child.pid, logPath };
+  }
+
+  async start(engine) {
+    if (!ENGINES.includes(engine)) return { ok: false, message: "Unknown engine." };
+    if ((await this.checkHttp(engine)).running) return { ok: true, message: engine + " is already online." };
+    if (!this.isInstalled(engine)) {
+      return { ok: false, message: engine + " is not installed. Run scripts/setup-backends.ps1 first." };
+    }
+
+    const p = this.paths();
+    const port = this.port(engine);
+    let launched;
+    if (engine === "openclaw") {
+      const token = await this.getOpenClawToken();
+      fs.mkdirSync(p.openclawState, { recursive: true });
+      fs.writeFileSync(p.openclawConfig, JSON.stringify({
+        gateway: { mode: "local", bind: "loopback", port, auth: { mode: "token" } }
+      }, null, 2), { encoding: "utf8", mode: 0o600 });
+      launched = this.launch(engine, "node", [
+        p.openclawMjs, "gateway", "run", "--port", String(port),
+        "--bind", "loopback", "--auth", "token", "--allow-unconfigured"
+      ], {
+        cwd: p.openclawDir,
+        env: {
+          OPENCLAW_STATE_DIR: p.openclawState,
+          OPENCLAW_CONFIG_PATH: p.openclawConfig,
+          OPENCLAW_GATEWAY_TOKEN: token,
+          OPENCLAW_GATEWAY_PORT: String(port)
+        }
+      });
+    } else if (engine === "omnirouter") {
+      launched = this.launch(engine, p.omniPython, [p.omniLauncher], {
+        cwd: p.omniDir,
+        env: { OMNIROUTER_HOST: "127.0.0.1", OMNIROUTER_PORT: String(port) }
+      });
+    } else {
+      if (!this.config.airllmModel) {
+        return { ok: false, message: "Choose an AirLLM model in the Model field before starting the local engine." };
+      }
+      launched = this.launch(engine, p.airPython, [
+        p.airServer, "--model", this.config.airllmModel, "--port", String(port)
+      ], {
+        cwd: p.airDir,
+        env: { HF_HOME: path.join(p.airDir, "models") }
+      });
+    }
+    if (!launched.ok) return launched;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      await sleep(500);
+      const health = await this.checkHttp(engine);
+      if (health.running) return { ok: true, message: engine + " is online.", status: health };
+      const child = this.processes.get(engine);
+      if (!child || child.exitCode !== null) break;
+    }
+    return { ok: true, message: launched.message + " It has not passed its health check yet; check the backend log.", logPath: launched.logPath };
+  }
+
+  async stop(engine) {
+    const child = this.processes.get(engine);
+    if (!child || child.exitCode !== null) return { ok: true, message: engine + " is not managed by this app." };
+    try {
+      if (process.platform === "win32" && child.pid) {
+        const killer = spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+        await new Promise(resolve => killer.once("exit", resolve));
+      } else {
+        child.kill("SIGTERM");
+      }
+      this.processes.delete(engine);
+      return { ok: true, message: engine + " stop requested." };
+    } catch (error) {
+      return { ok: false, message: "Could not stop " + engine + ": " + error.message };
+    }
+  }
+
+  async models(engine) {
+    const port = this.port(engine);
+    let url = "http://127.0.0.1:" + port + "/v1/models";
+    const headers = {};
+    if (engine === "openclaw") headers.Authorization = "Bearer " + await this.getOpenClawToken();
+    if (engine === "omnirouter") {
+      const key = this.readOmniKey();
+      if (key) headers.Authorization = "Bearer " + key;
+    }
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(engine + " returned HTTP " + response.status);
+    const data = await response.json();
+    if (engine === "airllm") return [{ id: this.config.airllmModel || "airllm-local", object: "model" }];
+    return Array.isArray(data.data) ? data.data : [];
+  }
+
+  async requestOne(engine, prompt, model) {
+    const port = this.port(engine);
+    const headers = { "Content-Type": "application/json" };
+    let chosenModel = model || this.config.model || "auto";
+    if (engine === "openclaw") {
+      headers.Authorization = "Bearer " + await this.getOpenClawToken();
+      chosenModel = model || "openclaw/default";
+    } else if (engine === "omnirouter") {
+      const key = this.readOmniKey();
+      if (!key) throw new Error("OmniRouter has not created its local API token yet.");
+      headers.Authorization = "Bearer " + key;
+      chosenModel = model || "auto";
+    } else if (engine === "airllm") {
+      chosenModel = this.config.airllmModel || model;
+      if (!chosenModel) throw new Error("No AirLLM model is configured.");
+    }
+    const response = await fetch("http://127.0.0.1:" + port + "/v1/chat/completions", {
+      method: "POST",
+      headers,
+      signal: AbortSignal.timeout(300000),
+      body: JSON.stringify({
+        model: chosenModel,
+        messages: [{ role: "user", content: prompt }],
+        stream: false
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data?.error?.message || engine + " returned HTTP " + response.status);
+    const text = data?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) throw new Error(engine + " returned an empty response.");
+    return { engine, model: chosenModel, text: text.trim() };
+  }
+
+  async chat({ prompt, backend, model, autoFallback }) {
+    const cleanPrompt = typeof prompt === "string" ? prompt.trim() : "";
+    if (!cleanPrompt) return { ok: false, message: "Enter a prompt first." };
+    if (cleanPrompt.length > 30000) return { ok: false, message: "Prompt is too long (maximum 30,000 characters)." };
+    const primary = ["openclaw", "omnirouter", "airllm"].includes(backend) ? backend : this.config.primaryBackend;
+    if (!primary || primary === "browser" || primary === "auto") {
+      return { ok: false, manual: true, message: "Use Browser copy/paste mode for this prompt." };
+    }
+    const order = [primary];
+    if (autoFallback ?? this.config.autoFallback) {
+      for (const candidate of ["openclaw", "omnirouter", "airllm"]) {
+        if (!order.includes(candidate)) order.push(candidate);
+      }
+    }
+    const failures = [];
+    for (const engine of order) {
+      try {
+        if (!(await this.checkHttp(engine)).running) throw new Error(engine + " is offline.");
+        const result = await this.requestOne(engine, cleanPrompt, model);
+        return { ok: true, ...result, fallbackUsed: engine !== primary, failures };
+      } catch (error) {
+        failures.push({ engine, message: error.message });
+      }
+    }
+    return { ok: false, message: "No configured AI backend completed the request. Switch to Browser copy/paste or check backend settings.", failures };
+  }
+
+  async shutdown() {
+    await Promise.all(ENGINES.map(engine => this.stop(engine)));
+  }
+}
+
+module.exports = { BackendManager, ENGINES };

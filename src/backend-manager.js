@@ -225,9 +225,38 @@ class BackendManager {
     if (engine === "openclaw") {
       const token = await this.getOpenClawToken();
       fs.mkdirSync(p.openclawState, { recursive: true });
-      fs.writeFileSync(p.openclawConfig, JSON.stringify({
-        gateway: { mode: "local", bind: "loopback", port, auth: { mode: "token" } }
-      }, null, 2), { encoding: "utf8", mode: 0o600 });
+      // OpenClaw's agent runtime uses OmniRouter as its default model provider.
+      // OmniRouter remains local-only; upstream provider credentials are configured separately.
+      const routerKey = this.readOmniKey();
+      const managedConfig = {
+        gateway: { mode: "local", bind: "loopback", port, auth: { mode: "token" } },
+        agents: { defaults: { model: { primary: "omnirouter/auto" }, timeoutSeconds: 600 } },
+        tools: {
+          profile: "full",
+          exec: { mode: "ask", strictInlineEval: true }
+        },
+        models: {
+          mode: "merge",
+          providers: {
+            omnirouter: {
+              baseUrl: "http://127.0.0.1:" + this.port("omnirouter") + "/v1",
+              api: "openai-completions",
+              apiKey: routerKey || "sudhit-router-not-configured",
+              timeoutSeconds: 600,
+              models: [{
+                id: "auto",
+                name: "OmniRouter Auto",
+                reasoning: false,
+                input: ["text"],
+                cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+                contextWindow: 32768,
+                maxTokens: 4096
+              }]
+            }
+          }
+        }
+      };
+      fs.writeFileSync(p.openclawConfig, JSON.stringify(managedConfig, null, 2), { encoding: "utf8", mode: 0o600 });
       launched = this.launch(engine, "node", [
         p.openclawMjs, "gateway", "run", "--port", String(port),
         "--bind", "loopback", "--auth", "token", "--allow-unconfigured"

@@ -1,296 +1,133 @@
-const taskEl = document.getElementById("task");
-const roundEl = document.getElementById("round");
-const transcriptEl = document.getElementById("transcript");
-const mainStatus = document.getElementById("mainStatus");
-const STORAGE_KEY = "sudhit-council-session-v1";
-const PROVIDER_LABELS = { chatgpt: "ChatGPT", claude: "Claude", grok: "Grok" };
-let entries = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-  taskEl.value = saved.task || "";
-  roundEl.value = String(saved.round || 1);
-  entries = Array.isArray(saved.entries) ? saved.entries : [];
-} catch { entries = []; }
-
-function getRound() {
-  const n = Number.parseInt(roundEl.value, 10);
-  return Number.isFinite(n) ? Math.max(1, Math.min(99, n)) : 1;
+const address = document.getElementById("address");
+const page = document.getElementById("page");
+const tabTitle = document.getElementById("tabTitle");
+const status = document.getElementById("status");
+const tabsBar = document.querySelector(".tabs");
+const tabs = [];
+let activeId = null;
+let nextId = 1;
+const AI_SITES = {
+  "chatgpt.com": "ChatGPT", "claude.ai": "Claude",
+  "grok.com": "Grok", "gemini.google.com": "Gemini"
+};
+function normalizeInput(value) {
+  const text = value.trim();
+  if (!text) return "";
+  if (/^(https?:\/\/)/i.test(text)) return text;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?([/?#].*)?$/i.test(text)) return "http://" + text;
+  if (/^[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?$/i.test(text) && !text.includes(" ")) return "https://" + text;
+  return "https://www.google.com/search?q=" + encodeURIComponent(text);
 }
-function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ task: taskEl.value, round: getRound(), entries }));
-  } catch (error) {
-    mainStatus.textContent = "Could not save all session data locally: " + error.message;
-  }
-}
-function transcriptText() {
-  const lines = [
-    "SUDHIT AI COUNCIL — SHARED TRANSCRIPT",
-    "Task: " + (taskEl.value.trim() || "(No task entered)"),
-    ""
-  ];
-  if (!entries.length) lines.push("No replies collected yet.");
-  for (const item of entries) {
-    lines.push("=== ROUND " + item.round + " · " + item.agent + (item.partial ? " · PARTIAL" : "") + " ===");
-    lines.push(item.reply, "");
-  }
-  return lines.join("\n");
-}
-function agentName(card) {
-  if (card.dataset.agent === "Other AI") return card.querySelector(".agentName").value.trim() || "Other AI";
-  return card.dataset.agent;
-}
-function render() {
-  transcriptEl.textContent = transcriptText();
-  for (const card of document.querySelectorAll("[data-agent]")) {
-    const agent = agentName(card);
-    const latest = [...entries].reverse().find(x => x.round === getRound() && x.agent === agent);
-    card.querySelector(".status").textContent = latest
-      ? "Collected in round " + latest.round + (latest.partial ? " (partial reply)." : ".")
-      : "No reply collected for this round yet.";
-  }
-  save();
-}
-function setProviderStatus(id, message) {
-  const card = document.querySelector('[data-provider="' + id + '"]');
-  if (card) card.querySelector(".providerStatus").textContent = message;
-}
-function addEntry(agent, reply, options = {}) {
-  const text = (reply || "").trim();
-  if (!text) return false;
-  const round = options.round || getRound();
-  const duplicate = entries.some(item => item.round === round && item.agent === agent && item.reply === text);
-  if (duplicate) return false;
-  entries.push({
-    agent, round, reply: text,
-    collectedAt: new Date().toISOString(),
-    partial: Boolean(options.partial)
+function getActive() { return tabs.find(tab => tab.id === activeId); }
+function setStatus(message) { status.textContent = message; }
+function createTab(url = "") {
+  const id = nextId++;
+  const view = document.createElement("webview");
+  view.setAttribute("partition", "persist:sudhit-browser-tab-" + id);
+  view.setAttribute("webpreferences", "contextIsolation=yes,nodeIntegration=no,sandbox=yes");
+  view.setAttribute("allowpopups", "");
+  view.style.display = "none";
+  page.appendChild(view);
+  const tab = { id, view, url, title: "New tab", button: null };
+  const button = document.createElement("div");
+  button.className = "tab";
+  button.innerHTML = '<i class="tab-dot"></i><span></span><button aria-label="Close tab" title="Close tab" style="margin-left:auto;border:0;background:none;color:inherit;cursor:pointer">×</button>';
+  button.querySelector("span").textContent = tab.title;
+  button.addEventListener("click", event => {
+    if (event.target.tagName === "BUTTON") { event.stopPropagation(); closeTab(id); }
+    else activateTab(id);
   });
-  render();
-  return true;
+  tabsBar.insertBefore(button, document.getElementById("homeBtn"));
+  tab.button = button;
+  tabs.push(tab);
+  view.addEventListener("did-navigate", event => updateTabLocation(tab, event.url));
+  view.addEventListener("did-navigate-in-page", event => updateTabLocation(tab, event.url));
+  view.addEventListener("page-title-updated", event => {
+    tab.title = event.title || "New tab";
+    button.querySelector("span").textContent = tab.title.slice(0, 24);
+    if (activeId === id) tabTitle.textContent = tab.title;
+  });
+  view.addEventListener("did-fail-load", event => {
+    if (event.errorCode !== -3) setStatus("Page could not load: " + event.errorDescription);
+  });
+  view.addEventListener("new-window", event => createTab(event.url));
+  activateTab(id);
+  if (url) navigate(url);
+  return tab;
 }
+function updateTabLocation(tab, url) {
+  tab.url = url;
+  if (activeId === tab.id) address.value = url;
+}
+function activateTab(id) {
+  activeId = id;
+  for (const tab of tabs) {
+    const active = tab.id === id;
+    tab.view.style.display = active ? "flex" : "none";
+    tab.button.classList.toggle("active", active);
+  }
+  const tab = getActive();
+  if (!tab) return;
+  address.value = tab.url || "";
+  tabTitle.textContent = tab.title;
+  const home = document.getElementById("home");
+  if (home) home.style.display = tab.url ? "none" : "flex";
+}
+function closeTab(id) {
+  const index = tabs.findIndex(tab => tab.id === id);
+  if (index < 0) return;
+  const [tab] = tabs.splice(index, 1);
+  tab.view.remove();
+  tab.button.remove();
+  if (activeId === id) {
+    if (tabs.length) activateTab(tabs[Math.max(0, index - 1)].id);
+    else createTab();
+  }
+}
+function navigate(value) {
+  const url = normalizeInput(value);
+  if (!url) return;
+  let tab = getActive();
+  if (!tab) tab = createTab();
+  document.getElementById("home")?.remove();
+  tab.url = url;
+  address.value = url;
+  tab.view.loadURL(url);
+  setStatus("Opening " + url);
+}
+document.getElementById("go").addEventListener("click", () => navigate(address.value));
+address.addEventListener("keydown", event => { if (event.key === "Enter") navigate(address.value); });
+document.getElementById("back").addEventListener("click", () => { const v = getActive()?.view; if (v?.canGoBack()) v.goBack(); });
+document.getElementById("forward").addEventListener("click", () => { const v = getActive()?.view; if (v?.canGoForward()) v.goForward(); });
+document.getElementById("reload").addEventListener("click", () => getActive()?.view.reload());
+document.getElementById("homeBtn").addEventListener("click", () => createTab());
+document.querySelectorAll("[data-url]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.url)));
+document.getElementById("homeGo").addEventListener("click", () => navigate(document.getElementById("homeAddress").value));
+document.getElementById("homeAddress").addEventListener("keydown", event => {
+  if (event.key === "Enter") navigate(event.currentTarget.value);
+});
 async function copyText(text) {
+  if (!text.trim()) { setStatus("Nothing to copy yet."); return; }
   try {
     await navigator.clipboard.writeText(text);
-    mainStatus.textContent = "Copied to clipboard.";
+    setStatus("Copied to clipboard.");
   } catch {
-    const helper = document.createElement("textarea");
-    helper.value = text;
-    helper.style.position = "fixed";
-    helper.style.opacity = "0";
-    document.body.appendChild(helper);
-    helper.select();
-    const ok = document.execCommand("copy");
-    helper.remove();
-    mainStatus.textContent = ok ? "Copied to clipboard." : "Copy was blocked. Select and copy the text manually.";
+    setStatus("Clipboard permission was blocked. Select the text and press Ctrl+C.");
   }
 }
-function requireTask() {
-  const prompt = taskEl.value.trim();
-  if (!prompt) {
-    mainStatus.textContent = "Enter the council task first.";
-    taskEl.focus();
-    return "";
+document.getElementById("copyPrompt").addEventListener("click", () => copyText(document.getElementById("prompt").value));
+document.getElementById("copyReply").addEventListener("click", () => copyText(document.getElementById("reply").value));
+document.getElementById("clearPrompt").addEventListener("click", () => { document.getElementById("prompt").value = ""; setStatus("Prompt cleared."); });
+document.getElementById("clearReply").addEventListener("click", () => { document.getElementById("reply").value = ""; setStatus("Response cleared."); });
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
+    event.preventDefault(); address.focus(); address.select();
   }
-  return prompt;
-}
-function buildCouncilPrompt() {
-  const task = requireTask();
-  if (!task) return "";
-  const shared = entries.length
-    ? entries.map(item => "ROUND " + item.round + " · " + item.agent + (item.partial ? " (partial)" : "") + "\n" + item.reply).join("\n\n")
-    : "No previous replies collected yet.";
-  return "TASK FOR THE SUDHIT AI COUNCIL\n" + task +
-    "\n\nPREVIOUS SHARED REPLIES\n" + shared +
-    "\n\nWork on the task independently. Consider the previous replies, explain disagreements or risks, and provide your recommendation.";
-}
-taskEl.addEventListener("input", save);
-roundEl.addEventListener("change", () => {
-  roundEl.value = String(getRound());
-  render();
-});
-document.getElementById("copyPrompt").addEventListener("click", () => {
-  const prompt = buildCouncilPrompt();
-  if (!prompt) return;
-  copyText(prompt);
-});
-document.getElementById("copyTranscript").addEventListener("click", () => copyText(transcriptText()));
-document.getElementById("newRound").addEventListener("click", () => {
-  roundEl.value = String(Math.min(99, getRound() + 1));
-  for (const card of document.querySelectorAll("[data-agent]")) {
-    const replyEl = card.querySelector(".reply");
-    if (replyEl) replyEl.value = "";
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "t") {
+    event.preventDefault(); createTab();
   }
-  render();
-  mainStatus.textContent = "Round " + getRound() + " started. The previous round remains in the transcript.";
-});
-document.getElementById("clear").addEventListener("click", () => {
-  if (!confirm("Clear the task and all locally saved council replies? This cannot be undone.")) return;
-  entries = [];
-  taskEl.value = "";
-  roundEl.value = "1";
-  for (const card of document.querySelectorAll("[data-agent]")) {
-    const replyEl = card.querySelector(".reply");
-    if (replyEl) replyEl.value = "";
-  }
-  save();
-  render();
-  mainStatus.textContent = "Council session cleared.";
-});
-document.getElementById("export").addEventListener("click", () => {
-  const blob = new Blob([transcriptText()], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "sudhit-council-transcript.txt";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
-
-for (const card of document.querySelectorAll("[data-agent]")) {
-  const collectButton = card.querySelector(".collect");
-  if (!collectButton) continue;
-  collectButton.addEventListener("click", () => {
-    const replyEl = card.querySelector(".reply");
-    const reply = replyEl.value.trim();
-    if (!requireTask()) return;
-    if (!reply) {
-      mainStatus.textContent = "Paste a reply into the " + agentName(card) + " box first.";
-      replyEl.focus();
-      return;
-    }
-    const agent = agentName(card);
-    if (addEntry(agent, reply)) {
-      replyEl.value = "";
-      mainStatus.textContent = "Collected " + agent + "'s reply for round " + getRound() + ".";
-    } else {
-      mainStatus.textContent = "That exact reply is already in this round.";
-    }
-  });
-  const nameInput = card.querySelector(".agentName");
-  if (nameInput) nameInput.addEventListener("input", render);
-}
-
-async function refreshProviders() {
-  if (!window.sudhitAI) {
-    mainStatus.textContent = "The desktop IPC bridge is unavailable. Launch this app through Electron, not by opening the HTML file directly.";
-    return;
-  }
-  try {
-    const providers = await window.sudhitAI.listProviders();
-    for (const provider of providers) {
-      setProviderStatus(provider.id, provider.opened
-        ? "Window is open. Sign in if needed, then send or collect."
-        : "Not opened yet. Open this site and sign in if needed.");
-    }
-  } catch (error) {
-    mainStatus.textContent = "Could not refresh AI website status: " + error.message;
-  }
-}
-
-for (const card of document.querySelectorAll("[data-provider]")) {
-  const id = card.dataset.provider;
-  card.querySelector(".openProvider").addEventListener("click", async () => {
-    const button = card.querySelector(".openProvider");
-    button.disabled = true;
-    setProviderStatus(id, "Opening " + PROVIDER_LABELS[id] + "…");
-    try {
-      const result = await window.sudhitAI.open(id);
-      setProviderStatus(id, result.ok
-        ? "Website window is open. Sign in manually if needed, then return here."
-        : result.message || "Could not open website.");
-      mainStatus.textContent = result.ok ? "Opened " + PROVIDER_LABELS[id] + "." : result.message;
-    } catch (error) {
-      setProviderStatus(id, "Open failed: " + error.message);
-    } finally { button.disabled = false; }
-  });
-
-  card.querySelector(".sendProvider").addEventListener("click", async () => {
-    const prompt = buildCouncilPrompt();
-    if (!prompt) return;
-    const button = card.querySelector(".sendProvider");
-    button.disabled = true;
-    setProviderStatus(id, "Submitting the task to " + PROVIDER_LABELS[id] + "…");
-    try {
-      const result = await window.sudhitAI.send(id, prompt);
-      setProviderStatus(id, result.message || (result.ok ? "Submitted." : "Not submitted."));
-      mainStatus.textContent = result.label + ": " + result.message;
-    } catch (error) {
-      setProviderStatus(id, "Send failed: " + error.message);
-    } finally { button.disabled = false; }
-  });
-
-  card.querySelector(".collectProvider").addEventListener("click", async () => {
-    const button = card.querySelector(".collectProvider");
-    button.disabled = true;
-    setProviderStatus(id, "Reading the latest response…");
-    try {
-      const result = await window.sudhitAI.collect(id);
-      if (result.ok && result.text) {
-        const added = addEntry(PROVIDER_LABELS[id], result.text);
-        setProviderStatus(id, added ? "Collected the latest response." : "That exact response is already in this round.");
-        mainStatus.textContent = added ? "Collected " + PROVIDER_LABELS[id] + "'s response." : "This response is already recorded.";
-      } else {
-        setProviderStatus(id, result.message || "No response found yet.");
-        mainStatus.textContent = result.message || "No response found yet.";
-      }
-    } catch (error) {
-      setProviderStatus(id, "Collection failed: " + error.message);
-    } finally { button.disabled = false; }
-  });
-}
-
-document.getElementById("openAll").addEventListener("click", async () => {
-  const button = document.getElementById("openAll");
-  button.disabled = true;
-  mainStatus.textContent = "Opening AI website windows. You may need to sign in to each one.";
-  try {
-    const response = await window.sudhitAI.openAll();
-    const failures = response.results.filter(item => !item.ok);
-    await refreshProviders();
-    mainStatus.textContent = failures.length
-      ? "Opened some websites. " + failures.map(x => x.label + ": " + x.message).join(" ")
-      : "AI website windows opened. Sign in yourself if needed, then return here and send the task.";
-  } catch (error) {
-    mainStatus.textContent = "Could not open all websites: " + error.message;
-  } finally { button.disabled = false; }
-});
-
-document.getElementById("refreshProviders").addEventListener("click", refreshProviders);
-document.getElementById("runCouncil").addEventListener("click", async () => {
-  const prompt = buildCouncilPrompt();
-  if (!prompt) return;
-  const button = document.getElementById("runCouncil");
-  button.disabled = true;
-  for (const id of Object.keys(PROVIDER_LABELS)) setProviderStatus(id, "Waiting to submit…");
-  mainStatus.textContent = "Submitting the same task to open AI windows and waiting for responses. You can continue using the app, but keep the website windows open.";
-  try {
-    const response = await window.sudhitAI.runCouncil(prompt, Object.keys(PROVIDER_LABELS));
-    for (const item of response.results || []) {
-      const label = item.label || PROVIDER_LABELS[item.id] || item.id;
-      if (item.reply) {
-        const partial = item.status === "timeout-partial" || item.status === "timeout";
-        const added = addEntry(label, item.reply, { partial });
-        setProviderStatus(item.id, added
-          ? (partial ? "Collected a partial reply after the wait limit." : "Reply automatically collected.")
-          : "Reply was already collected in this round.");
-      } else {
-        setProviderStatus(item.id, item.message || "No reply collected. Try manual collection.");
-      }
-    }
-    mainStatus.textContent = response.message || (response.ok ? "Council collection finished." : "Council run did not collect any replies. Check the status on each AI card.");
-  } catch (error) {
-    mainStatus.textContent = "Council run failed: " + error.message;
-  } finally {
-    button.disabled = false;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "w" && tabs.length > 1) {
+    event.preventDefault(); closeTab(activeId);
   }
 });
-
-if (window.sudhitAI && window.sudhitAI.onProgress) {
-  window.sudhitAI.onProgress((detail) => {
-    if (detail?.message) mainStatus.textContent = detail.message;
-    if (detail?.providerId && detail?.message) setProviderStatus(detail.providerId, detail.message);
-  });
-}
-render();
-refreshProviders();
+createTab();

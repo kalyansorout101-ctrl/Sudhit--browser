@@ -67,8 +67,7 @@ def generate(messages: list[dict[str, Any]], max_tokens: int, temperature: float
         max_length=int(os.environ.get("AIRLLM_CONTEXT_LENGTH", "2048")),
         padding=False,
     )
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    input_ids = inputs["input_ids"].to(device)
+    input_ids = inputs["input_ids"].to(model.device)
     kwargs = {
         "max_new_tokens": max(1, min(int(max_tokens), 2048)),
         "use_cache": True,

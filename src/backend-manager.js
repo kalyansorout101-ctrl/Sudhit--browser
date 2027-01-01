@@ -476,7 +476,8 @@ class BackendManager {
     const body = {};
     if (typeof input.name === "string" && input.name.trim()) body.name = input.name.trim().slice(0, 100);
     if (typeof input.baseUrl === "string" && input.baseUrl.trim()) {
-      const baseUrl = input.baseUrl.trim().replace(/\\/+$/, "");
+      let baseUrl = input.baseUrl.trim();
+      while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
       let parsed;
       try { parsed = new URL(baseUrl); } catch { throw new Error("Enter a valid provider API URL."); }
       const localHttp = parsed.protocol === "http:" && ["127.0.0.1", "localhost", "::1"].includes(parsed.hostname);

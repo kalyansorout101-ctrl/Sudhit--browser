@@ -318,6 +318,96 @@ class BackendManager {
     }
   }
 
+  async omniRequest(route, method = "GET", body) {
+    if (!route.startsWith("/api/") && !route.startsWith("/v1/")) {
+      throw new Error("Unsupported OmniRouter route.");
+    }
+    if (route.includes("..") || route.includes("\\") || route.includes("://")) {
+      throw new Error("Invalid OmniRouter route.");
+    }
+    const key = this.readOmniKey();
+    if (!key) throw new Error("OmniRouter is not initialized yet. Start it first.");
+    const response = await fetch("http://127.0.0.1:" + this.port("omnirouter") + route, {
+      method,
+      headers: {
+        Authorization: "Bearer " + key,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" })
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data?.detail || data?.error?.message || "OmniRouter returned HTTP " + response.status);
+    }
+    return data;
+  }
+
+  async listOmniProviders() {
+    return this.omniRequest("/api/providers");
+  }
+
+  async addOmniProvider(input = {}) {
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    const baseUrl = typeof input.baseUrl === "string" ? input.baseUrl.trim().replace(/\/+$/, "") : "";
+    const apiKey = typeof input.apiKey === "string" ? input.apiKey : "";
+    if (!name || name.length > 100) throw new Error("Provider name must be 1–100 characters.");
+    if (!apiKey || apiKey.length > 500) throw new Error("Provider API key is required and must be at most 500 characters.");
+    let parsed;
+    try { parsed = new URL(baseUrl); } catch { throw new Error("Enter a valid provider API URL."); }
+    const loopbackHttp = parsed.protocol === "http:" && ["127.0.0.1", "localhost", "::1"].includes(parsed.hostname);
+    if (parsed.protocol !== "https:" && !loopbackHttp) {
+      throw new Error("Use an HTTPS API URL. HTTP is allowed only for a service on this same computer.");
+    }
+    return this.omniRequest("/api/providers", "POST", { name, base_url: baseUrl, api_key: apiKey, enabled: true });
+  }
+
+  async fetchOmniProviderModels(providerId) {
+    const id = Number(providerId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Select a provider first.");
+    return this.omniRequest("/api/providers/" + id + "/fetch_models");
+  }
+
+  async listOmniGroups() {
+    return this.omniRequest("/api/groups");
+  }
+
+  async addOmniModel(input = {}) {
+    const providerId = Number(input.providerId);
+    const modelId = typeof input.modelId === "string" ? input.modelId.trim() : "";
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    if (!Number.isInteger(providerId) || providerId < 1) throw new Error("Select a provider.");
+    if (!modelId || modelId.length > 200) throw new Error("Model ID must be 1–200 characters.");
+    if (!name || name.length > 200) throw new Error("Model name must be 1–200 characters.");
+    return this.omniRequest("/api/models", "POST", {
+      provider_id: providerId, model_id: modelId, name,
+      has_vision: input.hasVision === true, enabled: true
+    });
+  }
+
+  async addOmniGroup(input = {}) {
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    const description = typeof input.description === "string" ? input.description.trim() : "";
+    if (!name || name.length > 100) throw new Error("Group name must be 1–100 characters.");
+    return this.omniRequest("/api/groups", "POST", { name, description, polling_order: "sequential" });
+  }
+
+  async addOmniModelToGroup(groupId, modelId, weight = 1) {
+    const group = Number(groupId);
+    const model = Number(modelId);
+    if (!Number.isInteger(group) || group < 1 || !Number.isInteger(model) || model < 1) {
+      throw new Error("Choose a group and model.");
+    }
+    const safeWeight = Math.max(0, Math.min(100, Number(weight) || 1));
+    return this.omniRequest("/api/groups/" + group + "/models", "POST", { model_id: model, weight: safeWeight });
+  }
+
+  async testOmniModel(modelId) {
+    const id = Number(modelId);
+    if (!Number.isInteger(id) || id < 1) throw new Error("Choose a model first.");
+    return this.omniRequest("/api/models/" + id + "/test", "POST", {});
+  }
+
   async models(engine) {
     if (engine === "airllm") return [{ id: this.config.airllmModel || "airllm-local", object: "model" }];
     if (engine === "openclaw") {
@@ -350,6 +440,15 @@ class BackendManager {
     if (!response.ok) throw new Error(engine + " returned HTTP " + response.status);
     const data = await response.json();
     return Array.isArray(data.data) ? data.data : [];
+  }
+
+  async stopOpenClawAgent() {
+    const agentResult = await this.stop("openclaw-agent");
+    const gatewayResult = await this.stop("openclaw");
+    return {
+      ok: Boolean(agentResult.ok && gatewayResult.ok),
+      message: "STOP requested. The OpenClaw Gateway and current agent client are being terminated. Check the desktop if a separate app process was already launched."
+    };
   }
 
   async runOpenClawAgent({ prompt, model, timeoutSeconds = 300 } = {}) {

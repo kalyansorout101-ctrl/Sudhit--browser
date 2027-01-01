@@ -63,7 +63,7 @@ function activateTab(id) {
   activeId = id;
   for (const tab of tabs) {
     const active = tab.id === id;
-    tab.view.style.display = active ? "flex" : "none";
+    tab.view.style.display = active && Boolean(tab.url) ? "flex" : "none";
     tab.button.classList.toggle("active", active);
   }
   const tab = getActive();
@@ -89,7 +89,6 @@ function navigate(value) {
   if (!url) return;
   let tab = getActive();
   if (!tab) tab = createTab();
-  document.getElementById("home")?.remove();
   tab.url = url;
   address.value = url;
   tab.view.loadURL(url);

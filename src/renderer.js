@@ -130,3 +130,142 @@ document.addEventListener("keydown", event => {
   }
 });
 createTab();
+
+
+// Optional local/cloud AI engines. Browser copy/paste remains the default.
+const engineSelect = document.getElementById("engineSelect");
+const modelName = document.getElementById("modelName");
+const autoFallback = document.getElementById("autoFallback");
+const engineStatus = document.getElementById("engineStatus");
+const footerEngineStatus = document.getElementById("footerEngineStatus");
+const startEngineButton = document.getElementById("startEngine");
+const refreshEnginesButton = document.getElementById("refreshEngines");
+const runEngineButton = document.getElementById("runEngine");
+
+function showEngineMessage(message) {
+  engineStatus.textContent = message;
+  if (footerEngineStatus) footerEngineStatus.textContent = message.slice(0, 90);
+}
+
+async function saveEnginePreferences() {
+  if (!window.sudhitRuntime) return;
+  const selected = engineSelect.value;
+  const model = modelName.value.trim();
+  await window.sudhitRuntime.savePreferences({
+    primaryBackend: selected,
+    autoFallback: autoFallback.checked,
+    model,
+    airllmModel: selected === "airllm" ? model : undefined
+  });
+}
+
+async function refreshEngineStatus() {
+  if (!window.sudhitRuntime) {
+    showEngineMessage("Runtime bridge unavailable. Start SUDHIT Browser as a desktop app.");
+    return;
+  }
+  try {
+    const result = await window.sudhitRuntime.status();
+    const names = { openclaw: "OpenClaw", omnirouter: "OmniRouter", airllm: "AirLLM" };
+    const lines = Object.entries(result.engines || {}).map(([id, item]) => {
+      const state = item.running ? "ONLINE" : item.installed ? "installed · stopped" : "not installed";
+      return names[id] + ": " + state;
+    });
+    showEngineMessage(lines.join("\n") || "No backend status available.");
+  } catch (error) {
+    showEngineMessage("Status check failed: " + error.message);
+  }
+}
+
+async function loadEnginePreferences() {
+  if (!window.sudhitRuntime) return;
+  try {
+    const prefs = await window.sudhitRuntime.preferences();
+    if (prefs.primaryBackend) engineSelect.value = prefs.primaryBackend;
+    modelName.value = prefs.primaryBackend === "airllm" ? (prefs.airllmModel || "") : (prefs.model || "");
+    autoFallback.checked = Boolean(prefs.autoFallback);
+  } catch (error) {
+    showEngineMessage("Could not load engine preferences: " + error.message);
+  }
+  await refreshEngineStatus();
+}
+
+engineSelect.addEventListener("change", async () => {
+  await saveEnginePreferences();
+  if (engineSelect.value === "browser") {
+    showEngineMessage("Browser copy/paste mode is ready. No API keys are needed.");
+  } else if (engineSelect.value === "airllm" && !modelName.value.trim()) {
+    showEngineMessage("Enter a local AirLLM model ID before starting the local engine.");
+  }
+});
+modelName.addEventListener("change", () => { void saveEnginePreferences(); });
+autoFallback.addEventListener("change", () => { void saveEnginePreferences(); });
+
+refreshEnginesButton.addEventListener("click", refreshEngineStatus);
+
+startEngineButton.addEventListener("click", async () => {
+  const selected = engineSelect.value;
+  if (selected === "browser") {
+    showEngineMessage("Browser mode does not need a background engine.");
+    return;
+  }
+  if (!window.sudhitRuntime) return showEngineMessage("Runtime bridge unavailable.");
+  startEngineButton.disabled = true;
+  try {
+    await saveEnginePreferences();
+    const targets = selected === "auto" ? ["openclaw", "omnirouter", "airllm"] : [selected];
+    const results = await Promise.all(targets.map(async id => {
+      try { return { id, ...(await window.sudhitRuntime.start(id)) }; }
+      catch (error) { return { id, ok: false, message: error.message }; }
+    }));
+    showEngineMessage(results.map(x => x.id + ": " + x.message).join("\n"));
+    await refreshEngineStatus();
+  } finally {
+    startEngineButton.disabled = false;
+  }
+});
+
+runEngineButton.addEventListener("click", async () => {
+  const prompt = document.getElementById("prompt").value.trim();
+  if (!prompt) {
+    showEngineMessage("Enter a prompt first.");
+    document.getElementById("prompt").focus();
+    return;
+  }
+  const selected = engineSelect.value;
+  if (selected === "browser") {
+    await copyText(prompt);
+    showEngineMessage("Prompt copied. Paste it into ChatGPT, Claude, Grok or Gemini, then paste the reply below.");
+    return;
+  }
+  if (!window.sudhitRuntime) return showEngineMessage("Runtime bridge unavailable.");
+  runEngineButton.disabled = true;
+  runEngineButton.textContent = "Working…";
+  showEngineMessage("Sending the task to " + selected + "…");
+  try {
+    await saveEnginePreferences();
+    const result = await window.sudhitRuntime.chat({
+      prompt,
+      backend: selected,
+      model: modelName.value.trim(),
+      autoFallback: autoFallback.checked
+    });
+    if (result.manual) {
+      await copyText(prompt);
+      showEngineMessage(result.message + " Prompt copied for manual use.");
+    } else if (result.ok) {
+      document.getElementById("reply").value = result.text;
+      showEngineMessage("Reply from " + result.engine + (result.fallbackUsed ? " (automatic fallback)" : "") + ".");
+    } else {
+      const details = (result.failures || []).map(x => x.engine + ": " + x.message).join(" · ");
+      showEngineMessage(result.message + (details ? "\n" + details : ""));
+    }
+  } catch (error) {
+    showEngineMessage("AI request failed: " + error.message);
+  } finally {
+    runEngineButton.disabled = false;
+    runEngineButton.textContent = "Run prompt with selected engine";
+  }
+});
+
+void loadEnginePreferences();

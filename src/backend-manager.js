@@ -219,6 +219,11 @@ class BackendManager {
       return { ok: false, message: engine + " is not installed. Run scripts/setup-backends.ps1 first." };
     }
 
+    if (engine === "openclaw" && this.isInstalled("omnirouter") && !(await this.checkHttp("omnirouter")).running) {
+      const routerStart = await this.start("omnirouter");
+      if (!routerStart.ok) return { ok: false, message: "OpenClaw needs OmniRouter as its configured model router. " + routerStart.message };
+    }
+
     const p = this.paths();
     const port = this.port(engine);
     let launched;
@@ -314,10 +319,29 @@ class BackendManager {
   }
 
   async models(engine) {
+    if (engine === "airllm") return [{ id: this.config.airllmModel || "airllm-local", object: "model" }];
+    if (engine === "openclaw") {
+      const key = this.readOmniKey();
+      if (key) {
+        try {
+          const response = await fetch("http://127.0.0.1:" + this.port("omnirouter") + "/v1/models", {
+            headers: { Authorization: "Bearer " + key },
+            signal: AbortSignal.timeout(4000)
+          });
+          if (response.ok) {
+            const data = await response.json();
+            return (Array.isArray(data.data) ? data.data : []).map(item => ({
+              ...item,
+              id: "omnirouter/" + item.id
+            }));
+          }
+        } catch {}
+      }
+      return [{ id: "omnirouter/auto", object: "model", owned_by: "OmniRouter default route" }];
+    }
     const port = this.port(engine);
-    let url = "http://127.0.0.1:" + port + "/v1/models";
+    const url = "http://127.0.0.1:" + port + "/v1/models";
     const headers = {};
-    if (engine === "openclaw") headers.Authorization = "Bearer " + await this.getOpenClawToken();
     if (engine === "omnirouter") {
       const key = this.readOmniKey();
       if (key) headers.Authorization = "Bearer " + key;
@@ -325,7 +349,6 @@ class BackendManager {
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(engine + " returned HTTP " + response.status);
     const data = await response.json();
-    if (engine === "airllm") return [{ id: this.config.airllmModel || "airllm-local", object: "model" }];
     return Array.isArray(data.data) ? data.data : [];
   }
 
@@ -341,7 +364,7 @@ class BackendManager {
     const args = [p.openclawMjs, "agent", "--agent", "main", "--message", cleanPrompt, "--json",
       "--timeout", String(Math.max(30, Math.min(Number(timeoutSeconds) || 300, 900)))];
     const chosenModel = typeof model === "string" ? model.trim() : "";
-    if (chosenModel) args.push("--model", chosenModel);
+    if (chosenModel) args.push("--model", chosenModel.includes("/") ? chosenModel : "omnirouter/" + chosenModel);
 
     const env = {
       OPENCLAW_STATE_DIR: p.openclawState,

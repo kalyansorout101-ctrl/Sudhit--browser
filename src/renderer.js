@@ -151,12 +151,13 @@ async function saveEnginePreferences() {
   if (!window.sudhitRuntime) return;
   const selected = engineSelect.value;
   const model = modelName.value.trim();
-  await window.sudhitRuntime.savePreferences({
+  const preferences = {
     primaryBackend: selected,
-    autoFallback: autoFallback.checked,
-    model,
-    airllmModel: selected === "airllm" ? model : undefined
-  });
+    autoFallback: autoFallback.checked
+  };
+  if (selected === "airllm") preferences.airllmModel = model;
+  else preferences.model = model;
+  await window.sudhitRuntime.savePreferences(preferences);
 }
 
 async function refreshEngineStatus() {
@@ -191,6 +192,12 @@ async function loadEnginePreferences() {
 }
 
 engineSelect.addEventListener("change", async () => {
+  if (window.sudhitRuntime) {
+    try {
+      const prefs = await window.sudhitRuntime.preferences();
+      modelName.value = engineSelect.value === "airllm" ? (prefs.airllmModel || "") : (prefs.model || "");
+    } catch {}
+  }
   await saveEnginePreferences();
   if (engineSelect.value === "browser") {
     showEngineMessage("Browser copy/paste mode is ready. No API keys are needed.");

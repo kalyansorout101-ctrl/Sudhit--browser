@@ -19,7 +19,7 @@ function createMainWindow() {
     title: "SUDHIT Browser", backgroundColor: "#10131c",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true, nodeIntegration: false, sandbox: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true
     }
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));

@@ -219,9 +219,19 @@ class BackendManager {
       return { ok: false, message: engine + " is not installed. Run scripts/setup-backends.ps1 first." };
     }
 
-    if (engine === "openclaw" && this.isInstalled("omnirouter") && !(await this.checkHttp("omnirouter")).running) {
-      const routerStart = await this.start("omnirouter");
-      if (!routerStart.ok) return { ok: false, message: "OpenClaw needs OmniRouter as its configured model router. " + routerStart.message };
+    if (engine === "openclaw") {
+      if (!this.isInstalled("omnirouter")) {
+        return { ok: false, message: "OmniRouter must be installed first. Run the backend installer." };
+      }
+      if (!(await this.checkHttp("omnirouter")).running) {
+        const routerStart = await this.start("omnirouter");
+        if (!routerStart.ok) {
+          return { ok: false, message: "OpenClaw needs OmniRouter as its configured model router. " + routerStart.message };
+        }
+        if (!(await this.checkHttp("omnirouter")).running) {
+          return { ok: false, message: "OmniRouter did not become ready. Check its backend log before starting OpenClaw." };
+        }
+      }
     }
 
     const p = this.paths();
@@ -233,6 +243,31 @@ class BackendManager {
       // OpenClaw's agent runtime uses OmniRouter as its default model provider.
       // OmniRouter remains local-only; upstream provider credentials are configured separately.
       const routerKey = this.readOmniKey();
+      let routerCatalog = [{ id: "auto", name: "OmniRouter Auto", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 32768, maxTokens: 4096 }];
+      try {
+        const catalogResponse = await fetch("http://127.0.0.1:" + this.port("omnirouter") + "/v1/models", {
+          headers: { Authorization: "Bearer " + routerKey },
+          signal: AbortSignal.timeout(5000)
+        });
+        if (catalogResponse.ok) {
+          const catalog = await catalogResponse.json();
+          const discovered = (Array.isArray(catalog.data) ? catalog.data : [])
+            .filter(item => typeof item.id === "string" && item.id)
+            .map(item => ({
+              id: item.id,
+              name: item.id,
+              reasoning: false,
+              input: ["text"],
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+              contextWindow: 32768,
+              maxTokens: 4096
+            }));
+          if (discovered.length) routerCatalog = discovered;
+          if (!routerCatalog.some(item => item.id === "auto")) {
+            routerCatalog.unshift({ id: "auto", name: "OmniRouter Auto", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 32768, maxTokens: 4096 });
+          }
+        }
+      } catch {}
       const managedConfig = {
         gateway: { mode: "local", bind: "loopback", port, auth: { mode: "token" } },
         agents: {
@@ -262,15 +297,7 @@ class BackendManager {
               api: "openai-completions",
               apiKey: routerKey || "sudhit-router-not-configured",
               timeoutSeconds: 600,
-              models: [{
-                id: "auto",
-                name: "OmniRouter Auto",
-                reasoning: false,
-                input: ["text"],
-                cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-                contextWindow: 32768,
-                maxTokens: 4096
-              }]
+              models: routerCatalog
             },
             ...(this.config.airllmModel ? {
               airllm: {
@@ -573,7 +600,8 @@ class BackendManager {
     let chosenModel = model || this.config.model || "auto";
     if (engine === "openclaw") {
       headers.Authorization = "Bearer " + await this.getOpenClawToken();
-      headers["x-openclaw-model"] = model || this.config.model || "omnirouter/auto";
+      const requestedModel = model || this.config.model || "omnirouter/auto";
+      headers["x-openclaw-model"] = requestedModel.includes("/") ? requestedModel : "omnirouter/" + requestedModel;
       chosenModel = "openclaw/default";
     } else if (engine === "omnirouter") {
       const key = this.readOmniKey();

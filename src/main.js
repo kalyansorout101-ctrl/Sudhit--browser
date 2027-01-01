@@ -100,8 +100,12 @@ app.whenReady().then(() => {
   });
 });
 
-app.on("before-quit", () => {
-  if (backendManager) void backendManager.shutdown();
+let shutdownInProgress = false;
+app.on("before-quit", event => {
+  if (!backendManager || shutdownInProgress) return;
+  event.preventDefault();
+  shutdownInProgress = true;
+  void backendManager.shutdown().finally(() => app.quit());
 });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

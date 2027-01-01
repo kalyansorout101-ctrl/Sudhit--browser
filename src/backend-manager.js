@@ -24,10 +24,11 @@ function safePort(value, fallback) {
 }
 
 class BackendManager {
-  constructor({ userDataPath, resourcesPath, appPath, encryptSecret, decryptSecret }) {
+  constructor({ userDataPath, resourcesPath, appPath, isPackaged, encryptSecret, decryptSecret }) {
     this.userDataPath = userDataPath;
     this.resourcesPath = resourcesPath;
     this.appPath = appPath;
+    this.isPackaged = Boolean(isPackaged);
     this.encryptSecret = encryptSecret;
     this.decryptSecret = decryptSecret;
     this.root = path.join(userDataPath, "backends");
@@ -83,7 +84,7 @@ class BackendManager {
   }
 
   runtimeFile(relativePath) {
-    if (process.resourcesPath && this.resourcesPath && this.resourcesPath === process.resourcesPath) {
+    if (this.isPackaged && this.resourcesPath) {
       return path.join(this.resourcesPath, relativePath);
     }
     return path.join(this.appPath, relativePath);
@@ -117,6 +118,7 @@ class BackendManager {
     const omniDir = path.join(this.root, "omnirouter");
     const airDir = path.join(this.root, "airllm");
     return {
+      openclawDir,
       openclawMjs: path.join(openclawDir, "node_modules", "openclaw", "openclaw.mjs"),
       omniDir,
       omniPython: path.join(omniDir, ".venv", "Scripts", "python.exe"),

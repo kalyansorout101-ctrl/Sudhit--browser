@@ -817,5 +817,236 @@ document.getElementById("omniRefreshLogs").addEventListener("click", async () =>
   }
 });
 
+
+
+// Explicit opt-in OpenClaw desktop node. Device pairing and command-surface
+// approval are separate; SUDHIT never auto-approves either request.
+let desktopPairingState = {
+  deviceRequests: [],
+  pairedDevices: [],
+  nodeRequests: [],
+  nodes: [],
+  approvals: [],
+  errors: []
+};
+
+const deviceRequestSelect = document.getElementById("deviceRequestSelect");
+const nodeRequestSelect = document.getElementById("nodeRequestSelect");
+const execApprovalSelect = document.getElementById("execApprovalSelect");
+const deviceRequestDetails = document.getElementById("deviceRequestDetails");
+const nodeRequestDetails = document.getElementById("nodeRequestDetails");
+const execApprovalDetails = document.getElementById("execApprovalDetails");
+const desktopNodeStatus = document.getElementById("desktopNodeStatus");
+
+function prettyDesktopData(value) {
+  return JSON.stringify(value, null, 2).slice(0, 7000);
+}
+
+async function refreshDesktopPairing() {
+  if (!window.sudhitRuntime) return;
+  const button = document.getElementById("refreshPairing");
+  button.disabled = true;
+  try {
+    desktopPairingState = await window.sudhitRuntime.pairingState();
+    const devices = desktopPairingState.deviceRequests || [];
+    const nodeRequests = desktopPairingState.nodeRequests || [];
+    const approvals = desktopPairingState.approvals || [];
+    setOptions(deviceRequestSelect, devices, "No pending device requests", "requestId",
+      item => (item.displayName || item.deviceId || "Unknown device") +
+        " · " + (item.roles || [item.role].filter(Boolean)).join(", "));
+    setOptions(nodeRequestSelect, nodeRequests, "No pending node requests", "requestId",
+      item => (item.displayName || item.nodeId || "Desktop node") +
+        " · " + (Array.isArray(item.commands) ? item.commands.length : 0) + " command(s)");
+    setOptions(execApprovalSelect, approvals, "No pending approvals", "id",
+      item => (item.kind || "approval") + " · " + (item.summary || item.id).slice(0, 70));
+
+    deviceRequestDetails.textContent = devices.length
+      ? prettyDesktopData(devices.find(x => x.requestId === deviceRequestSelect.value) || devices[0])
+      : "No device request is waiting. Start the desktop node, then refresh.";
+    nodeRequestDetails.textContent = nodeRequests.length
+      ? prettyDesktopData(nodeRequests.find(x => x.requestId === nodeRequestSelect.value) || nodeRequests[0])
+      : "No command-surface request yet. Approve the device first, then refresh.";
+    execApprovalDetails.textContent = approvals.length
+      ? prettyDesktopData(approvals.find(x => x.id === execApprovalSelect.value) || approvals[0])
+      : "No pending shell or tool approvals.";
+    desktopNodeStatus.textContent = (desktopPairingState.nodes || []).length
+      ? (desktopPairingState.nodes || []).map(node => [
+          (node.displayName || node.nodeId) + " [" + (node.connected ? "CONNECTED" : "offline") + "]",
+          "ID: " + node.nodeId,
+          "Approval: " + (node.approvalState || "unknown"),
+          "Commands: " + (node.commands || []).join(", "),
+          "Computer capability: " + (node.computerUse ? "advertised" : "not advertised")
+        ].join("\n")).join("\n\n")
+      : "No paired node is currently visible.";
+    if (desktopPairingState.errors?.length) {
+      setEngineMessage("Pairing status warning: " + desktopPairingState.errors.join(" | "));
+    }
+  } catch (error) {
+    desktopNodeStatus.textContent = "Pairing refresh failed: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+deviceRequestSelect.addEventListener("change", () => {
+  const item = desktopPairingState.deviceRequests.find(x => x.requestId === deviceRequestSelect.value);
+  deviceRequestDetails.textContent = item ? prettyDesktopData(item) : "Select a pending device request.";
+});
+nodeRequestSelect.addEventListener("change", () => {
+  const item = desktopPairingState.nodeRequests.find(x => x.requestId === nodeRequestSelect.value);
+  nodeRequestDetails.textContent = item ? prettyDesktopData(item) : "Select a pending node request.";
+});
+execApprovalSelect.addEventListener("change", () => {
+  const item = desktopPairingState.approvals.find(x => x.id === execApprovalSelect.value);
+  execApprovalDetails.textContent = item ? prettyDesktopData(item) : "Select a pending approval.";
+});
+
+document.getElementById("startDesktopNode").addEventListener("click", async () => {
+  const consent = window.confirm(
+    "Start the OpenClaw Windows desktop node in this signed-in desktop session?\n\nIt requests desktop-related commands from the local Gateway. Nothing is paired or approved automatically. Screen snapshots can include private information visible on your monitor. Windows CUA support is experimental."
+  );
+  if (!consent) return;
+  const button = document.getElementById("startDesktopNode");
+  button.disabled = true;
+  try {
+    const result = await window.sudhitRuntime.startDesktopNode();
+    showEngineMessage(result.message || "Desktop node start requested.");
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Desktop node could not start: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("stopDesktopNode").addEventListener("click", async () => {
+  const result = await window.sudhitRuntime.stopDesktopNode();
+  showEngineMessage(result.message || "Desktop node stop requested.");
+  await refreshDesktopPairing();
+});
+
+document.getElementById("refreshPairing").addEventListener("click", refreshDesktopPairing);
+
+document.getElementById("approveDevice").addEventListener("click", async () => {
+  const id = deviceRequestSelect.value;
+  const item = desktopPairingState.deviceRequests.find(x => x.requestId === id);
+  if (!item) return showEngineMessage("Select a current pending device request.");
+  const roles = item.roles || [item.role].filter(Boolean);
+  const scopes = item.scopes || [];
+  const approved = window.confirm(
+    "Approve this local device connection?\n\nDevice: " + (item.displayName || item.deviceId) +
+    "\nRole: " + roles.join(", ") +
+    "\nScopes: " + scopes.join(", ") +
+    "\nAddress: " + (item.remoteIp || "not reported") +
+    "\n\nThis only permits the device to connect. A second, separate command-surface approval is still required."
+  );
+  if (!approved) return;
+  try {
+    const result = await window.sudhitRuntime.approveDevice(id);
+    showEngineMessage(result.message || "Device approval submitted. Refresh for the command-surface request.");
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Device approval failed: " + error.message);
+  }
+});
+
+document.getElementById("rejectDevice").addEventListener("click", async () => {
+  const id = deviceRequestSelect.value;
+  const item = desktopPairingState.deviceRequests.find(x => x.requestId === id);
+  if (!item) return showEngineMessage("Select a current pending device request.");
+  if (!window.confirm("Reject the pairing request from " + (item.displayName || item.deviceId) + "?")) return;
+  try {
+    await window.sudhitRuntime.rejectDevice(id);
+    showEngineMessage("Device request rejected.");
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Could not reject device request: " + error.message);
+  }
+});
+
+document.getElementById("applySafeNodePolicy").addEventListener("click", async () => {
+  const id = nodeRequestSelect.value;
+  const item = desktopPairingState.nodeRequests.find(x => x.requestId === id);
+  if (!item?.nodeId) return showEngineMessage("Select a current node request with a node ID first.");
+  const approved = window.confirm(
+    "Apply SUDHIT's safer shell policy to node " + (item.displayName || item.nodeId) + "?\n\nSecurity: allowlist\nAsk: on commands not already allowed\nFallback when no one can answer: deny\nPermanent allow rules: disabled\nInitial allowlist: empty\n\nThis is separate from approving screen and mouse/keyboard capabilities."
+  );
+  if (!approved) return;
+  try {
+    const result = await window.sudhitRuntime.secureNode(item.nodeId);
+    showEngineMessage(result.message || (result.ok ? "Safe node policy applied." : "Safe node policy failed."));
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Could not apply the safe node policy: " + error.message);
+  }
+});
+
+document.getElementById("approveNodeCommands").addEventListener("click", async () => {
+  const id = nodeRequestSelect.value;
+  const item = desktopPairingState.nodeRequests.find(x => x.requestId === id);
+  if (!item) return showEngineMessage("Select a current pending node command request.");
+  const commands = Array.isArray(item.commands) ? item.commands : [];
+  const approved = window.confirm(
+    "Approve this node's requested command surface?\n\nNode: " + (item.displayName || item.nodeId) +
+    "\nRequested commands:\n" + commands.join("\n") +
+    "\n\ncomputer.act can click and type on the desktop; screen.snapshot can capture the display. If system.run is listed, commands must use the safe allowlist/ask-on-miss policy. Only continue if this is your own PC and you accept desktop control."
+  );
+  if (!approved) return;
+  try {
+    const result = await window.sudhitRuntime.approveNode(id);
+    showEngineMessage(result.message || (result.ok ? "Node command approval submitted." : "Node command approval failed."));
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Node command approval failed: " + error.message);
+  }
+});
+
+document.getElementById("rejectNodeCommands").addEventListener("click", async () => {
+  const id = nodeRequestSelect.value;
+  const item = desktopPairingState.nodeRequests.find(x => x.requestId === id);
+  if (!item) return showEngineMessage("Select a current pending node command request.");
+  if (!window.confirm("Reject all newly requested commands from " + (item.displayName || item.nodeId) + "?")) return;
+  try {
+    await window.sudhitRuntime.rejectNode(id);
+    showEngineMessage("Node command request rejected.");
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Could not reject node command request: " + error.message);
+  }
+});
+
+document.getElementById("allowExecOnce").addEventListener("click", async () => {
+  const id = execApprovalSelect.value;
+  const item = desktopPairingState.approvals.find(x => x.id === id);
+  if (!item) return showEngineMessage("Select a current pending approval.");
+  const approved = window.confirm(
+    "Allow this exact command or tool request once?\n\n" + (item.summary || prettyDesktopData(item)) +
+    "\n\nThis does not create a permanent allow rule."
+  );
+  if (!approved) return;
+  try {
+    const result = await window.sudhitRuntime.resolveExecApproval({ id, decision: "allow-once" });
+    showEngineMessage(result.message || "One-time approval submitted.");
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Could not allow this request: " + error.message);
+  }
+});
+
+document.getElementById("denyExec").addEventListener("click", async () => {
+  const id = execApprovalSelect.value;
+  const item = desktopPairingState.approvals.find(x => x.id === id);
+  if (!item) return showEngineMessage("Select a current pending approval.");
+  if (!window.confirm("Deny this command or tool request?\n\n" + (item.summary || item.id))) return;
+  try {
+    await window.sudhitRuntime.resolveExecApproval({ id, decision: "deny" });
+    showEngineMessage("Request denied.");
+    await refreshDesktopPairing();
+  } catch (error) {
+    showEngineMessage("Could not deny this request: " + error.message);
+  }
+});
+
+void refreshDesktopPairing();
 void refreshOmniManagement();
 

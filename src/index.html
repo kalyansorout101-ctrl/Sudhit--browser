@@ -102,6 +102,21 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <div class="tool-note">Each AI website still requires your normal manual sign-in. Review the responses before using code or making changes.</div>
 <div class="tool-state" id="councilState">Ready for a task.</div>
 </details>
+
+<details class="tool-box" id="openClawTools">
+<summary>OPENCLAW BROWSER CONTROL</summary>
+<div class="tool-grid">
+<input id="openClawUrl" value="http://127.0.0.1:18791" aria-label="OpenClaw URL">
+<input id="openClawToken" type="password" placeholder="Gateway token if configured">
+<input id="openClawProfile" value="openclaw" aria-label="Browser profile">
+<button id="connectOpenClaw">Connect</button><button id="checkOpenClaw">Check status</button>
+<button id="listOpenClawTabs">List tabs</button>
+<input id="openClawNavigateUrl" placeholder="https://example.com" style="grid-column:1/-1">
+<button id="openClawNavigate">Open in OpenClaw</button><button id="openClawSnapshot">Get page snapshot</button>
+</div>
+<div class="tool-state" id="openClawState">Not connected · OpenClaw local browser API.</div>
+<div class="tool-note">Uses the optional OpenClaw loopback browser-control API. This controls browser tabs, not Windows desktop apps.</div>
+</details>
 <details class="tool-box" id="desktopTools">
 <summary>DESKTOP CONTROL · LOCAL BRIDGE</summary>
 <div class="tool-grid">

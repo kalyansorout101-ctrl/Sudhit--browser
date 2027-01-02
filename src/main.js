@@ -1,6 +1,10 @@
 const { app, BrowserWindow, shell, ipcMain } = require("electron");
 const path = require("node:path");
 const { PROVIDERS, makeSendScript, makeReadScript } = require("./ai-automation");
+const modelRouter = require("./model-router");
+const { DesktopBridge } = require("./desktop-bridge");
+const desktopBridge = new DesktopBridge();
+let modelSettings = { ...modelRouter.DEFAULTS };
 
 let mainWindow = null;
 const providerWindows = new Map();
@@ -178,6 +182,50 @@ ipcMain.handle("ai:run-council", async (_event, data) => {
   }
   const results = ids.map(id => finished.get(id) || { id, label: PROVIDERS[id].label, ok: false, reply: "", status: "error", message: "No result returned." });
   return { ok: results.some(x => x.reply), message: "Council round finished. Review the collected responses before using them.", results };
+});
+
+
+ipcMain.handle("model:configure", async (_event, input) => {
+  modelSettings = modelRouter.validateSettings(input);
+  return { ok: true, settings: modelSettings };
+});
+ipcMain.handle("model:status", async () => {
+  const results = {};
+  for (const [id, url] of [["omnirouter", modelSettings.omniBaseUrl + "/models"], ["airllm", modelSettings.airBaseUrl.replace(/\/v1$/, "") + "/health"]]) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+      results[id] = { online: response.ok, status: response.status };
+    } catch (error) { results[id] = { online: false, message: error.message }; }
+  }
+  return { settings: modelSettings, providers: results };
+});
+ipcMain.handle("model:chat", async (_event, messages) => {
+  try { return await modelRouter.chat(modelSettings, messages); }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:configure", async (_event, config) => {
+  try { return { ok: true, ...desktopBridge.configure(config) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:status", async () => {
+  try { return { ok: true, ...(await desktopBridge.status()) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:arm", async (_event, approved) => {
+  try { return { ok: true, ...(await desktopBridge.arm(approved === true)) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:stop", async () => {
+  try { return { ok: true, ...(await desktopBridge.stop()) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:screen", async () => {
+  try { return { ok: true, ...(await desktopBridge.screen()) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:action", async (_event, action) => {
+  try { return { ok: true, ...(await desktopBridge.action(action)) }; }
+  catch (error) { return { ok: false, message: error.message }; }
 });
 
 app.whenReady().then(() => {

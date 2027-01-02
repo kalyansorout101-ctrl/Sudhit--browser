@@ -142,7 +142,15 @@ ipcMain.handle("ai:run-council", async (_event, data) => {
   if (!ids.length) return { ok: false, message: "Select at least one AI provider.", results: [] };
 
   notify("Submitting the task to " + ids.length + " AI website(s)…");
-  const submitted = await Promise.all(ids.map(id => sendPrompt(id, prompt)));
+  const roleMap = data?.roles && typeof data.roles === "object" ? data.roles : {};
+  const roleNames = { chatgpt: "Director and architecture reviewer", claude: "Lead implementation engineer", grok: "Debugger and edge-case analyst", gemini: "UX and QA reviewer" };
+  const submitted = await Promise.all(ids.map(id => {
+    const role = typeof roleMap[id] === "string" ? roleMap[id] : roleNames[id];
+    const rolePrompt = role
+      ? "Your assigned role: " + role + ". Work independently on the same SUDHIT task. Return concrete findings, proposed file-level changes, risks and verification steps. Do not claim to have changed files.\n\nTASK:\n" + prompt
+      : prompt;
+    return sendPrompt(id, rolePrompt);
+  }));
   const ready = submitted.filter(x => x.ok).map(x => x.id);
   const finished = new Map();
   const lastTexts = new Map();

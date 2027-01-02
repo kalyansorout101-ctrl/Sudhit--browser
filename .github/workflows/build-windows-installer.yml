@@ -30,6 +30,8 @@ jobs:
           node --check src/preload.js
           node --check src/renderer.js
           node --check src/ai-automation.js
+          node --check src/model-router.js
+          node --check src/desktop-bridge.js
       - name: Install dependencies
         run: npm install
       - name: Test AI automation helpers

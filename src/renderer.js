@@ -317,6 +317,22 @@ document.getElementById("runCouncil").addEventListener("click", async () => {
 });
 
 
+
+const devProjectState = document.getElementById("devProjectState");
+const devOutput = document.getElementById("devOutput");
+document.getElementById("chooseDevProject").addEventListener("click", async()=>{const x=await window.sudhitAI.chooseDevProject();devProjectState.textContent=x.ok?"Project: "+x.projectDir:(x.canceled?"Selection cancelled.":x.message);});
+async function runDevTask(id, label, confirmText) {
+ if (confirmText && !window.confirm(confirmText)) return;
+ devProjectState.textContent="Running "+label+"…";
+ const x=await window.sudhitAI.runDevTask(id);
+ if (!x.ok) {devProjectState.textContent=x.message;return;}
+ const r=x.result; devProjectState.textContent=label+": "+(r.ok?"completed":"failed")+" · "+r.elapsedMs+" ms";
+ devOutput.textContent=[r.stdout,r.stderr].filter(Boolean).join("\\n--- STDERR ---\\n").slice(-18000);
+}
+document.getElementById("devGitStatus").addEventListener("click",()=>runDevTask("git-status","Git status"));
+document.getElementById("devRunTests").addEventListener("click",()=>runDevTask("npm-test","Tests"));
+document.getElementById("devInstall").addEventListener("click",()=>runDevTask("npm-install","Dependency install","Allow npm to install dependencies in the selected project folder?"));
+document.getElementById("devBuild").addEventListener("click",()=>runDevTask("npm-build","Build","Run the project's build script in the selected folder?"));
 const openClawState = document.getElementById("openClawState");
 document.getElementById("connectOpenClaw").addEventListener("click", async () => {
  const c = await window.sudhitAI.configureOpenClaw({baseUrl:document.getElementById("openClawUrl").value.trim(),token:document.getElementById("openClawToken").value,profile:document.getElementById("openClawProfile").value.trim()});

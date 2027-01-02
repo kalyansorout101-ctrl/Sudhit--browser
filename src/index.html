@@ -109,6 +109,7 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <input id="desktopToken" type="password" placeholder="Local bridge token" autocomplete="off" aria-label="Desktop bridge token">
 <button id="connectDesktop">Connect bridge</button><button id="armDesktop">Approve & arm</button>
 <button id="stopDesktop" class="stop">EMERGENCY STOP</button><button id="captureDesktop">Observe screen</button>
+<input id="clickX" type="number" min="0" placeholder="Click X"><input id="clickY" type="number" min="0" placeholder="Click Y"><button id="desktopClick">Click position</button><input id="desktopTypeText" placeholder="Text to type" style="grid-column:1/-1"><button id="desktopType">Type text</button><select id="desktopKey"><option value="enter">Enter</option><option value="tab">Tab</option><option value="esc">Escape</option><option value="space">Space</option><option value="up">Up</option><option value="down">Down</option></select><button id="desktopPressKey">Press key</button>
 </div>
 <img id="desktopPreview" alt="Desktop screenshot preview">
 <div class="tool-state" id="desktopState">Stopped · No desktop actions are enabled.</div>

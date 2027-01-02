@@ -278,6 +278,18 @@ document.getElementById("runCouncil").addEventListener("click", async () => {
   const sections = (result.results || []).map(item =>
     "### " + item.label + " [" + item.status + "]\n" + (item.reply || item.message || "No response collected.")
   );
+  for (const item of (result.results || [])) {
+    if (workspaceData[item.id]) {
+      workspaceData[item.id].prompt = prompt;
+      workspaceData[item.id].reply = item.reply || item.message || "";
+      workspaceData[item.id].tasks.unshift({
+        title: prompt.replace(/\\s+/g, " ").slice(0, 72),
+        prompt, reply: workspaceData[item.id].reply, savedAt: Date.now()
+      });
+      workspaceData[item.id].tasks = workspaceData[item.id].tasks.slice(0, 30);
+    }
+  }
+  persistWorkspaceData();
   if (sections.length) replyBox.value = (replyBox.value ? replyBox.value + "\n\n" : "") + sections.join("\n\n");
   saveWorkspaceFields();
   councilState.textContent = result.message || "Council round ended. Review responses.";

@@ -129,4 +129,79 @@ document.addEventListener("keydown", event => {
     event.preventDefault(); closeTab(activeId);
   }
 });
+
+const workspaceSelect = document.getElementById("workspaceSelect");
+const promptBox = document.getElementById("prompt");
+const replyBox = document.getElementById("reply");
+const WORKSPACE_KEY = "sudhit.workspace.data.v1";
+const WORKSPACE_IDS = ["shared", "chatgpt", "claude", "grok", "gemini", "testing"];
+let workspaceData = loadWorkspaceData();
+let activeWorkspace = "shared";
+
+function loadWorkspaceData() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(WORKSPACE_KEY) || "{}"); } catch {}
+  return Object.fromEntries(WORKSPACE_IDS.map(id => {
+    const item = saved[id] && typeof saved[id] === "object" ? saved[id] : {};
+    return [id, {
+      prompt: typeof item.prompt === "string" ? item.prompt : "",
+      reply: typeof item.reply === "string" ? item.reply : "",
+      tasks: Array.isArray(item.tasks) ? item.tasks.filter(t => t && typeof t.prompt === "string").slice(0, 30) : []
+    }];
+  }));
+}
+function persistWorkspaceData() {
+  try { localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspaceData)); }
+  catch { setStatus("Workspace storage is full or unavailable."); }
+}
+function saveWorkspaceFields() {
+  workspaceData[activeWorkspace].prompt = promptBox.value;
+  workspaceData[activeWorkspace].reply = replyBox.value;
+  persistWorkspaceData();
+}
+function renderSavedTasks() {
+  const list = document.getElementById("savedTasks");
+  list.replaceChildren();
+  const tasks = workspaceData[activeWorkspace].tasks;
+  if (!tasks.length) { list.textContent = "No saved tasks in this workspace."; return; }
+  for (const task of tasks.slice(0, 8)) {
+    const row = document.createElement("div");
+    row.className = "saved-task";
+    row.textContent = new Date(task.savedAt).toLocaleString() + " · " + task.title;
+    row.title = task.title;
+    row.addEventListener("click", () => {
+      promptBox.value = task.prompt;
+      replyBox.value = task.reply || "";
+      saveWorkspaceFields();
+      setStatus("Saved task loaded.");
+    });
+    list.appendChild(row);
+  }
+}
+function switchWorkspace(id) {
+  if (!workspaceData[id]) return;
+  saveWorkspaceFields();
+  activeWorkspace = id;
+  promptBox.value = workspaceData[id].prompt;
+  replyBox.value = workspaceData[id].reply;
+  renderSavedTasks();
+  setStatus("Workspace changed.");
+}
+workspaceSelect.addEventListener("change", () => switchWorkspace(workspaceSelect.value));
+promptBox.addEventListener("input", saveWorkspaceFields);
+replyBox.addEventListener("input", saveWorkspaceFields);
+document.getElementById("saveTask").addEventListener("click", () => {
+  const prompt = promptBox.value.trim();
+  if (!prompt) { setStatus("Enter a task before saving."); return; }
+  const title = prompt.replace(/\s+/g, " ").slice(0, 72);
+  workspaceData[activeWorkspace].tasks.unshift({
+    title, prompt: promptBox.value, reply: replyBox.value, savedAt: Date.now()
+  });
+  workspaceData[activeWorkspace].tasks = workspaceData[activeWorkspace].tasks.slice(0, 30);
+  persistWorkspaceData();
+  renderSavedTasks();
+  setStatus("Task saved to this workspace.");
+});
+renderSavedTasks();
+
 createTab();

@@ -313,6 +313,30 @@ document.getElementById("stopDesktop").addEventListener("click", async () => {
   desktopState.textContent = result.ok ? "STOPPED · Desktop control disabled." : result.message;
   document.getElementById("desktopPreview").style.display = "none";
 });
+
+async function sendDesktopAction(action) {
+  const result = await window.sudhitAI.desktopAction(action);
+  desktopState.textContent = result.ok ? "Desktop action completed: " + action.kind : (result.message || "Desktop action failed.");
+}
+document.getElementById("desktopClick").addEventListener("click", () => {
+  const x = Number(document.getElementById("clickX").value);
+  const y = Number(document.getElementById("clickY").value);
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) {
+    desktopState.textContent = "Enter valid non-negative screen coordinates."; return;
+  }
+  sendDesktopAction({ kind: "click", x, y });
+});
+document.getElementById("desktopType").addEventListener("click", () => {
+  const text = document.getElementById("desktopTypeText").value;
+  if (!text || text.length > 2000) { desktopState.textContent = "Enter text (maximum 2,000 characters)."; return; }
+  if (!window.confirm("Type this text into the active desktop window?")) return;
+  sendDesktopAction({ kind: "type", text });
+});
+document.getElementById("desktopPressKey").addEventListener("click", () => {
+  const key = document.getElementById("desktopKey").value;
+  if (!window.confirm("Send the " + key + " key to the active desktop window?")) return;
+  sendDesktopAction({ kind: "key", key });
+});
 document.getElementById("captureDesktop").addEventListener("click", async () => {
   const result = await window.sudhitAI.desktopScreen();
   if (!result.ok || !result.imageBase64) { desktopState.textContent = result.message || "Screen capture failed."; return; }

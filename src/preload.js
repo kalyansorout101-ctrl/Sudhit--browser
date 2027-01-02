@@ -8,6 +8,15 @@ contextBridge.exposeInMainWorld("sudhitAI", Object.freeze({
   send: (providerId, prompt) => ipcRenderer.invoke("ai:send", { id: providerId, prompt }),
   collect: (providerId) => ipcRenderer.invoke("ai:collect", providerId),
   runCouncil: (prompt, providerIds) => ipcRenderer.invoke("ai:run-council", { prompt, ids: providerIds }),
+  configureModel: (settings) => ipcRenderer.invoke("model:configure", settings),
+  modelStatus: () => ipcRenderer.invoke("model:status"),
+  modelChat: (messages) => ipcRenderer.invoke("model:chat", messages),
+  configureDesktop: (config) => ipcRenderer.invoke("desktop:configure", config),
+  desktopStatus: () => ipcRenderer.invoke("desktop:status"),
+  desktopArm: (approved) => ipcRenderer.invoke("desktop:arm", approved),
+  desktopStop: () => ipcRenderer.invoke("desktop:stop"),
+  desktopScreen: () => ipcRenderer.invoke("desktop:screen"),
+  desktopAction: (action) => ipcRenderer.invoke("desktop:action", action),
   onProgress: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, detail) => callback(detail);

@@ -1,6 +1,14 @@
-const { app, BrowserWindow, shell, ipcMain } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const { PROVIDERS, makeSendScript, makeReadScript } = require("./ai-automation");
+const modelRouter = require("./model-router");
+const { DesktopBridge } = require("./desktop-bridge");
+const { OpenClawBrowser } = require("./openclaw-browser");
+const openClawBrowser = new OpenClawBrowser();
+const { DevManager } = require("./dev-manager");
+const devManager = new DevManager();
+const desktopBridge = new DesktopBridge();
+let modelSettings = { ...modelRouter.DEFAULTS };
 
 let mainWindow = null;
 const providerWindows = new Map();
@@ -19,7 +27,7 @@ function createMainWindow() {
     title: "SUDHIT Browser", backgroundColor: "#10131c",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true, nodeIntegration: false, sandbox: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true
     }
   });
   mainWindow.loadFile(path.join(__dirname, "index.html"));
@@ -138,7 +146,15 @@ ipcMain.handle("ai:run-council", async (_event, data) => {
   if (!ids.length) return { ok: false, message: "Select at least one AI provider.", results: [] };
 
   notify("Submitting the task to " + ids.length + " AI website(s)…");
-  const submitted = await Promise.all(ids.map(id => sendPrompt(id, prompt)));
+  const roleMap = data?.roles && typeof data.roles === "object" ? data.roles : {};
+  const roleNames = { chatgpt: "Director and architecture reviewer", claude: "Lead implementation engineer", grok: "Debugger and edge-case analyst", gemini: "UX and QA reviewer" };
+  const submitted = await Promise.all(ids.map(id => {
+    const role = typeof roleMap[id] === "string" ? roleMap[id] : roleNames[id];
+    const rolePrompt = role
+      ? "Your assigned role: " + role + ". Work independently on the same SUDHIT task. Return concrete findings, proposed file-level changes, risks and verification steps. Do not claim to have changed files.\n\nTASK:\n" + prompt
+      : prompt;
+    return sendPrompt(id, rolePrompt);
+  }));
   const ready = submitted.filter(x => x.ok).map(x => x.id);
   const finished = new Map();
   const lastTexts = new Map();
@@ -178,6 +194,69 @@ ipcMain.handle("ai:run-council", async (_event, data) => {
   }
   const results = ids.map(id => finished.get(id) || { id, label: PROVIDERS[id].label, ok: false, reply: "", status: "error", message: "No result returned." });
   return { ok: results.some(x => x.reply), message: "Council round finished. Review the collected responses before using them.", results };
+});
+
+
+ipcMain.handle("model:configure", async (_event, input) => {
+  modelSettings = modelRouter.validateSettings(input);
+  return { ok: true, settings: modelSettings };
+});
+ipcMain.handle("model:status", async () => {
+  const results = {};
+  for (const [id, url] of [["omnirouter", modelSettings.omniBaseUrl + "/models"], ["airllm", modelSettings.airBaseUrl.replace(/\/v1$/, "") + "/health"]]) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+      results[id] = { online: response.ok, status: response.status };
+    } catch (error) { results[id] = { online: false, message: error.message }; }
+  }
+  return { settings: modelSettings, providers: results };
+});
+ipcMain.handle("model:chat", async (_event, messages) => {
+  try { return await modelRouter.chat(modelSettings, messages); }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:configure", async (_event, config) => {
+  try { return { ok: true, ...desktopBridge.configure(config) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:status", async () => {
+  try { return { ok: true, ...(await desktopBridge.status()) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:arm", async (_event, approved) => {
+  try { return { ok: true, ...(await desktopBridge.arm(approved === true)) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:stop", async () => {
+  try { return { ok: true, ...(await desktopBridge.stop()) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:screen", async () => {
+  try { return { ok: true, ...(await desktopBridge.screen()) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle("desktop:action", async (_event, action) => {
+  try { return { ok: true, ...(await desktopBridge.action(action)) }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+
+
+ipcMain.handle("openclaw:configure", async (_e, c) => { try { return { ok:true, ...openClawBrowser.configure(c) }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:status", async () => { try { return { ok:true, status:await openClawBrowser.status() }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:tabs", async () => { try { return { ok:true, tabs:await openClawBrowser.tabs() }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:open", async (_e, url) => { try { return { ok:true, result:await openClawBrowser.open(url) }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:snapshot", async () => { try { return { ok:true, result:await openClawBrowser.snapshot() }; } catch (x) { return { ok:false, message:x.message }; } });
+
+
+ipcMain.handle("dev:choose-project", async () => {
+ const picked = await dialog.showOpenDialog(mainWindow, { title:"Choose a project folder", properties:["openDirectory"] });
+ if (picked.canceled || !picked.filePaths[0]) return { ok:false, canceled:true };
+ try { return { ok:true, ...await devManager.selectProject(picked.filePaths[0]) }; }
+ catch (error) { return { ok:false, message:error.message }; }
+});
+ipcMain.handle("dev:run", async (_e, taskId) => {
+ try { return { ok:true, result:await devManager.run(taskId) }; }
+ catch (error) { return { ok:false, message:error.message }; }
 });
 
 app.whenReady().then(() => {

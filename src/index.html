@@ -1,34 +1,151 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none';">
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https:; connect-src 'none';">
 <title>SUDHIT Browser</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,Segoe UI,sans-serif;background:#10131c;color:#eef2ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#242747,#10131c 60%);min-height:100vh}header{padding:20px 24px;border-bottom:1px solid #30364a;display:flex;align-items:center;gap:14px}.logo{width:42px;height:42px;border-radius:13px;background:#8b5cf6;display:grid;place-items:center;font-weight:800;font-size:22px}h1{font-size:21px;margin:0}header p{margin:3px 0 0;color:#aab2ca;font-size:13px}main{max-width:1100px;margin:28px auto;padding:0 18px}.panel{padding:22px;border:1px solid #343950;border-radius:18px;background:#191d2b;margin-bottom:18px}h2{font-size:23px;margin:0 0 10px}.muted{color:#aab2ca;line-height:1.5}.pill{display:inline-block;padding:5px 9px;border-radius:999px;background:#302650;color:#d8c8ff;font-size:12px;margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px}.card{border:1px solid #343950;border-radius:14px;padding:16px;background:#151927}.card h3{margin:0 0 8px;font-size:16px}button{border:0;border-radius:9px;padding:10px 13px;background:#8b5cf6;color:white;font-weight:700;cursor:pointer}button.secondary{background:#30374c}button.danger{background:#963d55}button:disabled{opacity:.45;cursor:not-allowed}input,textarea{width:100%;padding:11px;border-radius:9px;border:1px solid #424961;background:#0e111a;color:white;margin:8px 0;font:inherit}textarea{min-height:125px;resize:vertical}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:180px}.status{font-size:13px;color:#aab2ca;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}.label{font-size:13px;color:#c8cde0}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.providerStatus{min-height:38px}.collect{margin-top:8px}footer{color:#7f89a5;text-align:center;font-size:12px;padding:18px}
-</style></head><body>
-<header><div class="logo">S</div><div><h1>SUDHIT Browser</h1><p>Desktop project · AI website automation preview</p></div></header>
-<main>
-<section class="panel"><span class="pill">STEP 1 · COUNCIL TASK</span><h2>Run a shared AI council</h2>
-<p class="muted">Open each supported AI site, sign in yourself if needed, and keep its window open. Then send the same task to all open sites. SUDHIT will try to detect each completed response and collect them into the same round. Website layouts can change, so manual collection remains available as a fallback.</p>
-<label class="label" for="task">Task / question for the council</label><textarea id="task" placeholder="Describe what you want the AI council to solve…"></textarea>
-<div class="row"><label class="label" for="round">Round</label><input id="round" type="number" min="1" max="99" value="1" style="max-width:90px">
-<button id="copyPrompt">Copy task + shared context</button><button id="newRound" class="secondary">Start next round</button><button id="clear" class="danger">Clear session</button></div>
-<p id="mainStatus" class="status" role="status">Ready. Replies and task history are saved locally in this app.</p></section>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#e9edf5;background:#101318;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#101318;overflow:hidden}
+.top{height:54px;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid #272d37;background:#151a21}
+.brand{font-size:17px;font-weight:750;letter-spacing:.4px}.brand b{color:#a78bfa}.top-note{font-size:12px;color:#8993a2}
+.tabs{height:42px;display:flex;align-items:end;gap:5px;padding:0 12px;background:#11161c;border-bottom:1px solid #272d37}
+.tab{height:34px;min-width:130px;max-width:210px;padding:0 13px;border-radius:8px 8px 0 0;background:#1a2029;color:#aeb7c5;display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer}
+.tab.active{background:#242b36;color:#f4f6fb}.tab-dot{width:7px;height:7px;border-radius:50%;background:#9b8af4}
+.nav{height:54px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#1a2029;border-bottom:1px solid #2b323d}
+.iconbtn{height:34px;min-width:34px;border:0;border-radius:9px;background:transparent;color:#c6ceda;font-size:17px;cursor:pointer}.iconbtn:hover{background:#303846}
+.address{height:36px;flex:1;min-width:100px;border:1px solid #343d4a;border-radius:10px;background:#11161d;color:#e9edf5;padding:0 13px;font-size:13px;outline:none}.address:focus{border-color:#9885f5}
+.go{height:34px;border:0;border-radius:9px;background:#8b78ef;color:white;padding:0 15px;font-weight:650;cursor:pointer}
+.quick{height:42px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #252c36;background:#151a21}
+.quick span{font-size:11px;color:#818c9b;margin-right:4px}.quick button{border:1px solid #303946;background:#1c232d;color:#cbd3df;border-radius:7px;padding:6px 11px;font-size:11px;cursor:pointer}.quick button:hover{border-color:#8170dc;color:white}
+.workspace{flex:1;min-height:0;display:flex;position:relative}.page{flex:1;min-width:0;background:#fff;position:relative}.page webview{width:100%;height:100%;display:flex;background:#fff}
+.home{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#25243c 0,#151a22 48%,#101318 100%);padding:24px}
+.home-mark{width:58px;height:58px;border-radius:18px;background:#8b78ef;display:grid;place-items:center;font-weight:800;font-size:28px;color:#fff;margin-bottom:18px}
+.home h1{font-size:28px;margin:0 0 8px}.home p{font-size:13px;color:#8994a5;margin:0 0 28px}.home-search{width:min(600px,90%);display:flex;gap:8px}.home-search input{flex:1;min-width:0;background:#1a202a;border:1px solid #343d4b;border-radius:12px;padding:14px;color:white;outline:none}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(100px,130px));gap:10px;margin-top:22px}.tile{background:#1b222c;border:1px solid #303946;border-radius:12px;padding:14px 10px;text-align:center;color:#d8deea;font-size:12px;cursor:pointer}.tile:hover{border-color:#8775e7}.tile strong{display:block;font-size:14px;margin-bottom:5px}
+.ai-panel{width:330px;min-width:290px;border-left:1px solid #303844;background:#171d25;display:flex;flex-direction:column}
+.ai-head{height:48px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a323d;font-size:13px;font-weight:700}
+.ai-body{padding:14px;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0}.hint{font-size:11px;color:#8792a2;line-height:1.45}
+textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;background:#10161d;color:#e9edf5;padding:10px;font:12px/1.5 inherit;outline:none}textarea:focus{border-color:#8877e7}
+#prompt{height:120px}#reply{flex:1;min-height:100px}
+.actions{display:flex;gap:7px}.actions button{flex:1;border:1px solid #3b4654;background:#242d38;color:#e5eaf2;border-radius:8px;padding:9px 6px;font-size:11px;cursor:pointer}.actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
+.status{font-size:10px;color:#8c97a6;min-height:14px}
+.workspace-tools{display:flex;gap:7px;align-items:center}.workspace-tools select{flex:1;min-width:0;height:32px;border:1px solid #343e4b;border-radius:8px;background:#10161d;color:#e9edf5;padding:0 8px;font-size:11px}.workspace-tools button{height:32px;border:1px solid #3b4654;border-radius:8px;background:#242d38;color:#e5eaf2;padding:0 9px;font-size:11px;cursor:pointer}.saved-tasks{max-height:90px;overflow:auto;border:1px solid #2d3743;border-radius:8px;padding:6px;font-size:10px;color:#9aa5b4}.saved-task{padding:5px 4px;border-bottom:1px solid #28313b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.saved-task:last-child{border-bottom:0}
 
-<section class="panel"><span class="pill">STEP 2 · OPEN & SIGN IN</span><h2>AI website connections</h2>
-<p class="muted">These open real website windows with separate persistent profiles. You may need to sign in the first time. SUDHIT does not ask for or store your passwords, and it does not bypass verification.</p>
-<div class="toolbar"><button id="openAll">Open all AI websites</button><button id="runCouncil">Send to open AIs & collect replies</button><button id="refreshProviders" class="secondary">Refresh status</button></div>
-<div class="grid" id="providerCards" style="margin-top:14px">
-<article class="card" data-provider="chatgpt"><h3>ChatGPT · Director</h3><p class="muted">Reasoning, review, final synthesis</p><div class="toolbar"><button class="openProvider">Open / Focus</button><button class="sendProvider secondary">Send task</button><button class="collectProvider secondary">Collect latest</button></div><p class="status providerStatus">Not opened yet.</p></article>
-<article class="card" data-provider="claude"><h3>Claude · Assistant coder</h3><p class="muted">Code review and alternatives</p><div class="toolbar"><button class="openProvider">Open / Focus</button><button class="sendProvider secondary">Send task</button><button class="collectProvider secondary">Collect latest</button></div><p class="status providerStatus">Not opened yet.</p></article>
-<article class="card" data-provider="grok"><h3>Grok · Lead coder</h3><p class="muted">Implementation and technical review</p><div class="toolbar"><button class="openProvider">Open / Focus</button><button class="sendProvider secondary">Send task</button><button class="collectProvider secondary">Collect latest</button></div><p class="status providerStatus">Not opened yet.</p></article>
+.tool-box{border:1px solid #303946;border-radius:8px;padding:7px;background:#141a22}
+.tool-box summary{cursor:pointer;color:#c9d1df;font-size:11px;font-weight:700;letter-spacing:.2px}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.tool-grid input,.tool-grid select{min-width:0;width:100%;height:30px;border:1px solid #343e4b;border-radius:7px;background:#10161d;color:#e9edf5;padding:0 7px;font-size:10px}
+.tool-grid button{height:30px;border:1px solid #3b4654;border-radius:7px;background:#242d38;color:#e5eaf2;padding:0 7px;font-size:10px;cursor:pointer}
+.tool-grid button.stop{background:#842f3c;border-color:#a04452;color:#fff}
+.tool-note{font-size:9px;color:#8d99a9;line-height:1.4;margin-top:6px}
+.tool-state{font-size:10px;color:#a9b5c5;min-height:13px;margin-top:5px}
+.provider-checks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:10px;color:#c4cedb}
+.provider-checks label{display:flex;gap:4px;align-items:center}
+#desktopPreview{display:none;width:100%;max-height:150px;object-fit:contain;background:#0b0d11;margin-top:6px;border-radius:6px}
+
+.bottom{height:25px;border-top:1px solid #252c36;color:#778292;font-size:10px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:#12171e}
+@media(max-width:760px){.ai-panel{width:280px;min-width:250px}.tiles{grid-template-columns:repeat(2,120px)}.top-note{display:none}}
+@media(max-width:560px){.ai-panel{display:none}.quick{overflow:auto}.tab{min-width:100px}.home h1{font-size:22px}}
+</style></head>
+<body>
+<header class="top"><div class="brand"><b>S</b> SUDHIT</div><div class="top-note">A simple browser. Your AI tabs. Your clipboard.</div></header>
+<div class="tabs"><div class="tab active"><i class="tab-dot"></i><span id="tabTitle">New tab</span></div><button class="iconbtn" id="homeBtn" title="New tab">＋</button></div>
+<div class="nav">
+<button class="iconbtn" id="back" title="Back">‹</button><button class="iconbtn" id="forward" title="Forward">›</button><button class="iconbtn" id="reload" title="Reload">↻</button>
+<input class="address" id="address" placeholder="Search or enter website address" autocomplete="off" spellcheck="false">
+<button class="go" id="go">Go</button>
 </div>
-</section>
+<div class="quick"><span>QUICK OPEN</span><button data-url="https://chatgpt.com">ChatGPT</button><button data-url="https://claude.ai">Claude</button><button data-url="https://grok.com">Grok</button><button data-url="https://gemini.google.com">Gemini</button></div>
+<div class="workspace">
+<main class="page" id="page">
+<div class="home" id="home">
+<div class="home-mark">S</div><h1>Where to?</h1><p>Search the web or open an AI website.</p>
+<div class="home-search"><input id="homeAddress" placeholder="Search Google or enter a URL"><button class="go" id="homeGo">Search</button></div>
+<div class="tiles"><button class="tile" data-url="https://chatgpt.com"><strong>ChatGPT</strong>Open AI chat</button><button class="tile" data-url="https://claude.ai"><strong>Claude</strong>Open AI chat</button><button class="tile" data-url="https://grok.com"><strong>Grok</strong>Open AI chat</button><button class="tile" data-url="https://gemini.google.com"><strong>Gemini</strong>Open AI chat</button></div>
+</div>
+</main>
+<aside class="ai-panel">
+<div class="ai-head"><span>QUICK COPY / PASTE</span><span style="color:#8f80ec">●</span></div>
+<div class="ai-body">
+<div class="hint">Switch between a shared project space and isolated AI/testing spaces. Each space keeps its own prompt, reply and saved task history on this device.</div>
+<div class="workspace-tools"><select id="workspaceSelect" aria-label="Workspace"><option value="shared">Shared workspace</option><option value="chatgpt">ChatGPT workspace</option><option value="claude">Claude workspace</option><option value="grok">Grok workspace</option><option value="gemini">Gemini workspace</option><option value="testing">Isolated testing</option></select><button id="importShared">Use shared task</button><button id="saveTask">Save task</button></div>
+<label class="hint" for="prompt">YOUR PROMPT</label><textarea id="prompt" placeholder="Type or paste your prompt…"></textarea>
+<div class="actions"><button class="primary" id="copyPrompt">Copy prompt</button><button id="clearPrompt">Clear</button></div>
+<label class="hint" for="reply">AI RESPONSE</label><textarea id="reply" placeholder="Paste the AI's response here…"></textarea>
+<div class="actions"><button class="primary" id="copyReply">Copy response</button><button id="clearReply">Clear</button></div>
 
-<section class="grid" id="agents">
-<article class="card" data-agent="ChatGPT"><h3>ChatGPT · Manual fallback</h3><p class="muted">Paste a response here if automatic detection does not work.</p><textarea class="reply" aria-label="ChatGPT reply" placeholder="Paste ChatGPT's reply here…"></textarea><button class="collect">Collect pasted reply</button><p class="status"></p></article>
-<article class="card" data-agent="Claude"><h3>Claude · Manual fallback</h3><p class="muted">Paste a response here if automatic detection does not work.</p><textarea class="reply" aria-label="Claude reply" placeholder="Paste Claude's reply here…"></textarea><button class="collect">Collect pasted reply</button><p class="status"></p></article>
-<article class="card" data-agent="Grok"><h3>Grok · Manual fallback</h3><p class="muted">Paste a response here if automatic detection does not work.</p><textarea class="reply" aria-label="Grok reply" placeholder="Paste Grok's reply here…"></textarea><button class="collect">Collect pasted reply</button><p class="status"></p></article>
-<article class="card" data-agent="Other AI"><h3>Other AI · Manual fallback</h3><input class="agentName" aria-label="Other AI name" placeholder="AI name (optional)"><textarea class="reply" aria-label="Other AI reply" placeholder="Paste another AI's reply here…"></textarea><button class="collect">Collect pasted reply</button><p class="status"></p></article>
-</section>
-<section class="panel" style="margin-top:18px"><h2>Collected replies · shared transcript</h2><p class="muted">Responses are tagged with an AI and round. Copy them into a later round or export a text transcript.</p><div class="toolbar"><button id="copyTranscript">Copy shared transcript</button><button id="export">Export transcript (.txt)</button></div><pre id="transcript" class="status"></pre></section>
-</main><footer>SUDHIT Browser · automatic website reply collection preview · v0.3</footer><script src="renderer.js"></script></body></html>
+<details class="tool-box" id="modelTools">
+<summary>MODEL ROUTER · OMNIROUTER / AIRLLM</summary>
+<div class="tool-grid">
+<select id="modelChoice"><option value="omnirouter">OmniRouter (local)</option><option value="airllm">AirLLM (local)</option></select>
+<select id="routeMode"><option value="manual">Manual selection</option><option value="fastest">Preferred model + fallback</option></select>
+<input id="omniUrl" value="http://127.0.0.1:9090/v1" aria-label="OmniRouter URL">
+<input id="omniModel" value="default" aria-label="OmniRouter model">
+<input id="airUrl" value="http://127.0.0.1:8091/v1" aria-label="AirLLM URL">
+<input id="airModel" value="local" aria-label="AirLLM model">
+<label style="font-size:10px;color:#b8c3d2;grid-column:1/-1"><input type="checkbox" id="fallbackEnabled" checked> Automatically try the other local model if selected one fails</label>
+<button id="saveModelSettings">Save model settings</button><button id="checkModels">Check local services</button>
+<button id="runLocalModel" style="grid-column:1/-1">Run prompt on selected local model</button>
+</div><div class="tool-state" id="modelState">No local model request has been made.</div>
+<div class="tool-note">OmniRouter needs configured upstream providers. AirLLM requires its separate Python runtime and model files. No API key is required by this SUDHIT local connection.</div>
+</details>
+<details class="tool-box" id="councilTools">
+<summary>MULTI-AI TASK RUNNER</summary>
+<div class="provider-checks">
+<label><input type="checkbox" value="chatgpt" checked>ChatGPT</label>
+<label><input type="checkbox" value="claude" checked>Claude</label>
+<label><input type="checkbox" value="grok" checked>Grok</label>
+<label><input type="checkbox" value="gemini">Gemini</label>
+</div>
+<div class="tool-grid"><button id="openCouncilSites">Open selected AIs</button><button id="runCouncil">Run AI task round</button></div>
+<div class="tool-note">Each AI website still requires your normal manual sign-in. Review the responses before using code or making changes.</div>
+<div class="tool-state" id="councilState">Ready for a task.</div>
+</details>
+
+
+<details class="tool-box" id="devTools">
+<summary>DEVELOPMENT MANAGER · PROJECT TASKS</summary>
+<div class="tool-grid">
+<button id="chooseDevProject" style="grid-column:1/-1">Choose project folder</button>
+<button id="devGitStatus">Git status</button><button id="devRunTests">Run tests</button>
+<button id="devInstall">Install dependencies</button><button id="devBuild">Run build</button>
+</div>
+<div class="tool-state" id="devProjectState">No project selected.</div>
+<pre id="devOutput" style="white-space:pre-wrap;max-height:130px;overflow:auto;color:#c7d1df;font-size:10px"></pre>
+<div class="tool-note">Commands are fixed and allowlisted. Dependency installation and builds require your confirmation. AI-generated shell commands are never executed automatically.</div>
+</details>
+<details class="tool-box" id="openClawTools">
+<summary>OPENCLAW BROWSER CONTROL</summary>
+<div class="tool-grid">
+<input id="openClawUrl" value="http://127.0.0.1:18791" aria-label="OpenClaw URL">
+<input id="openClawToken" type="password" placeholder="Gateway token if configured">
+<input id="openClawProfile" value="openclaw" aria-label="Browser profile">
+<button id="connectOpenClaw">Connect</button><button id="checkOpenClaw">Check status</button>
+<button id="listOpenClawTabs">List tabs</button>
+<input id="openClawNavigateUrl" placeholder="https://example.com" style="grid-column:1/-1">
+<button id="openClawNavigate">Open in OpenClaw</button><button id="openClawSnapshot">Get page snapshot</button>
+</div>
+<div class="tool-state" id="openClawState">Not connected · OpenClaw local browser API.</div>
+<div class="tool-note">Uses the optional OpenClaw loopback browser-control API. This controls browser tabs, not Windows desktop apps.</div>
+</details>
+<details class="tool-box" id="desktopTools">
+<summary>DESKTOP CONTROL · LOCAL BRIDGE</summary>
+<div class="tool-grid">
+<input id="desktopUrl" value="http://127.0.0.1:8765" aria-label="Desktop bridge address">
+<input id="desktopToken" type="password" placeholder="Local bridge token" autocomplete="off" aria-label="Desktop bridge token">
+<button id="connectDesktop">Connect bridge</button><button id="armDesktop">Approve & arm</button>
+<button id="stopDesktop" class="stop">EMERGENCY STOP</button><button id="captureDesktop">Observe screen</button>
+<input id="clickX" type="number" min="0" placeholder="Click X"><input id="clickY" type="number" min="0" placeholder="Click Y"><button id="desktopClick">Click position</button><input id="desktopTypeText" placeholder="Text to type" style="grid-column:1/-1"><button id="desktopType">Type text</button><select id="desktopKey"><option value="enter">Enter</option><option value="tab">Tab</option><option value="esc">Escape</option><option value="space">Space</option><option value="up">Up</option><option value="down">Down</option></select><button id="desktopPressKey">Press key</button>
+</div>
+<img id="desktopPreview" alt="Desktop screenshot preview">
+<div class="tool-state" id="desktopState">Stopped · No desktop actions are enabled.</div>
+<div class="tool-note">The bridge is local-only. Screen observation and input remain stopped until you explicitly arm it. It supports click, text entry and a restricted key list; no arbitrary shell commands.</div>
+</details>
+<div class="hint">RECENT SAVED TASKS</div><div class="saved-tasks" id="savedTasks">No saved tasks in this workspace.</div>
+<div class="status" id="status" role="status">Ready · Workspaces are stored locally.</div>
+</div></aside>
+</div>
+<footer class="bottom"><span>SUDHIT Browser · v1 preview</span><span>Manual copy/paste · No API keys</span></footer>
+<script src="renderer.js"></script>
+</body></html>

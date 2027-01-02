@@ -1,7 +1,8 @@
 const PROVIDERS = Object.freeze({
   chatgpt: { id: "chatgpt", label: "ChatGPT", url: "https://chatgpt.com/", partition: "persist:sudhit-chatgpt" },
   claude: { id: "claude", label: "Claude", url: "https://claude.ai/new", partition: "persist:sudhit-claude" },
-  grok: { id: "grok", label: "Grok", url: "https://grok.com/", partition: "persist:sudhit-grok" }
+  grok: { id: "grok", label: "Grok", url: "https://grok.com/", partition: "persist:sudhit-grok" },
+  gemini: { id: "gemini", label: "Gemini", url: "https://gemini.google.com/app", partition: "persist:sudhit-gemini" }
 });
 
 function visible(el) {
@@ -95,7 +96,8 @@ function makeReadScript(providerId, prompt) {
     const preferred = {
       chatgpt: ["[data-message-author-role='assistant']"],
       claude: ["[data-testid='assistant-message']", "[data-testid='chat-message'] .font-claude-message", ".font-claude-message", "div[class*='assistant-message']"],
-      grok: ["[data-testid='response-content']", "[data-testid='message-content']", "[data-testid='answer-content']", "div[class*='response-content']"]
+      grok: ["[data-testid='response-content']", "[data-testid='message-content']", "[data-testid='answer-content']", "div[class*='response-content']"],
+      gemini: ["message-content", "model-response", "[data-message-author-role='model']", "div[class*='response-container']"]
     };
     const fallback = ["main .prose", "main [class*='markdown']", "main article", "main [data-testid*='message']", "main [class*='message-content']"];
     const prompt = (sentPrompt || "").trim();

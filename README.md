@@ -1,33 +1,38 @@
 # SUDHIT Browser
 
-Electron desktop prototype for the SUDHIT multi-AI council.
+Browser-first Electron app with AI website workflows and optional local runtimes.
 
-## Current milestone: website reply collection preview
+## Included
 
-- Opens separate ChatGPT, Claude, and Grok website windows.
-- Uses an isolated persistent browser profile per provider, so website sign-in sessions can persist locally.
-- Provides explicit controls to open/focus a website, send the council task, collect the latest visible reply, or run a multi-site send-and-collect round.
-- Sends a shared transcript with prior collected replies in later rounds.
-- Detects response text with best-effort provider DOM selectors and waits for a stable, non-generating result.
-- Saves the council transcript locally in the app and exports it as text.
-- Keeps manual paste collection as a fallback if a provider changes its page structure.
+- Tabbed browser, navigation and quick-open AI websites.
+- Manual prompt/response copy-paste; no API key is required for this workflow.
+- Shared and isolated per-agent workspaces, saved task snapshots and shared-task import.
+- Multi-AI task runner for ChatGPT, Claude, Grok and Gemini browser sessions. Responses are saved to their corresponding workspaces.
+- OpenAI-compatible local model routing to OmniRouter and the optional AirLLM adapter, with manual selection, measured response-time preference and automatic fallback.
+- Optional local desktop bridge with explicit arm approval, screen observation on request, manual click/type/restricted key input and emergency STOP.
 
-## Important limitations
-
-This is an early prototype, not a full Chromium-style tabbed browser. Website DOM selectors can break when providers change their interfaces, and automatic prompt submission or extraction is not guaranteed. The app has not yet been manually tested against signed-in live AI websites. Users must sign in themselves and complete any normal verification in each provider window; the app does not bypass login or verification. Review AI responses before relying on them.
-
-This prototype does not use provider APIs. It automates the visible website UI on a best-effort basis. Only use accounts and websites you are authorized to access, and follow each service's rules.
-
-## Build on Windows
+## Start
 
 Requires Node.js 22:
-- `npm install`
-- `npm test`
-- `npm start`
-- `npm run dist:win`
 
-## Hosted Windows build
+    npm install
+    npm start
 
-The GitHub Actions workflow checks JavaScript syntax, runs helper tests, and builds a Windows NSIS installer on `windows-latest`. Push to `main` or manually run **Build Windows Installer** from the Actions tab. Download the `SUDHIT-Browser-Windows-Installer` artifact if the run succeeds.
+Windows installer:
 
-Never commit passwords, session cookies, API keys, or other secrets.
+    npm run dist:win
+
+## Local runtimes
+
+See local/README.md for OmniRouter, AirLLM and desktop bridge setup. These are optional separate services; they are not bundled with preinstalled Python models.
+
+## Important integration status
+
+- OmniRouter: SUDHIT has an OpenAI-compatible local client for the documented OmniRouter endpoint. OmniRouter itself must be installed and configured separately.
+- AirLLM: SUDHIT includes a local Python adapter. The AirLLM package and model weights must be installed/downloaded separately; first load may be slow.
+- Desktop control: SUDHIT includes a local, token-protected bridge with a STOP gate. This is not the user's modified OpenClaw NightShift sidecar. Direct reuse of that modified source remains unverified because the uploaded archive's source files were not available for inspection in this environment.
+- Multi-AI: the browser runner submits and collects website responses. It does not give models direct GitHub write access or run model-generated shell commands. Review code before merging.
+
+## Privacy and safety
+
+Local model and desktop bridge URLs are restricted to loopback addresses. Desktop control is disarmed by default and requires an explicit approval action. The desktop sidecar does not expose arbitrary shell execution. API credentials, if used by an upstream OmniRouter provider, should be configured only in OmniRouter's local settings and never committed to this repository.

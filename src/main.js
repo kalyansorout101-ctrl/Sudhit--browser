@@ -1,10 +1,12 @@
-const { app, BrowserWindow, shell, ipcMain } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const { PROVIDERS, makeSendScript, makeReadScript } = require("./ai-automation");
 const modelRouter = require("./model-router");
 const { DesktopBridge } = require("./desktop-bridge");
 const { OpenClawBrowser } = require("./openclaw-browser");
 const openClawBrowser = new OpenClawBrowser();
+const { DevManager } = require("./dev-manager");
+const devManager = new DevManager();
 const desktopBridge = new DesktopBridge();
 let modelSettings = { ...modelRouter.DEFAULTS };
 
@@ -244,6 +246,18 @@ ipcMain.handle("openclaw:status", async () => { try { return { ok:true, status:a
 ipcMain.handle("openclaw:tabs", async () => { try { return { ok:true, tabs:await openClawBrowser.tabs() }; } catch (x) { return { ok:false, message:x.message }; } });
 ipcMain.handle("openclaw:open", async (_e, url) => { try { return { ok:true, result:await openClawBrowser.open(url) }; } catch (x) { return { ok:false, message:x.message }; } });
 ipcMain.handle("openclaw:snapshot", async () => { try { return { ok:true, result:await openClawBrowser.snapshot() }; } catch (x) { return { ok:false, message:x.message }; } });
+
+
+ipcMain.handle("dev:choose-project", async () => {
+ const picked = await dialog.showOpenDialog(mainWindow, { title:"Choose a project folder", properties:["openDirectory"] });
+ if (picked.canceled || !picked.filePaths[0]) return { ok:false, canceled:true };
+ try { return { ok:true, ...await devManager.selectProject(picked.filePaths[0]) }; }
+ catch (error) { return { ok:false, message:error.message }; }
+});
+ipcMain.handle("dev:run", async (_e, taskId) => {
+ try { return { ok:true, result:await devManager.run(taskId) }; }
+ catch (error) { return { ok:false, message:error.message }; }
+});
 
 app.whenReady().then(() => {
   createMainWindow();

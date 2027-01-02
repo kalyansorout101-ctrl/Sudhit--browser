@@ -274,7 +274,13 @@ document.getElementById("runCouncil").addEventListener("click", async () => {
   const failed = opened.filter(r => !r.ok);
   if (failed.length) councilState.textContent = "Some AI sites could not open: " + failed.map(x => x.label).join(", ");
   councilState.textContent += " Submitting task and collecting responses…";
-  const result = await window.sudhitAI.runCouncil(prompt, ids);
+  const roles = {
+    chatgpt: "Director: break down the task, define architecture and review other findings",
+    claude: "Lead developer: propose implementation and exact source changes",
+    grok: "Debugger: identify defects, edge cases and compatibility risks",
+    gemini: "UX and QA reviewer: assess usability, tests and release readiness"
+  };
+  const result = await window.sudhitAI.runCouncil(prompt, ids, roles);
   const sections = (result.results || []).map(item =>
     "### " + item.label + " [" + item.status + "]\n" + (item.reply || item.message || "No response collected.")
   );

@@ -9,6 +9,7 @@ const DEFAULTS = Object.freeze({
   airModel: "local",
   timeoutMs: 180000
 });
+const latencyMs = new Map();
 function localBaseUrl(value, label) {
   let url;
   try { url = new URL(value); } catch { throw new Error(label + " URL is invalid."); }
@@ -57,7 +58,10 @@ async function chat(settingsInput, messages) {
     if (!m || !["system", "user", "assistant"].includes(m.role) || typeof m.content !== "string" || m.content.length > 30000) throw new Error("Invalid message.");
     return { role: m.role, content: m.content };
   });
-  const first = settings.mode === "fastest" ? settings.selected : settings.selected;
+  const other = settings.selected === "omnirouter" ? "airllm" : "omnirouter";
+  const first = settings.mode === "fastest" && latencyMs.has(other) && latencyMs.has(settings.selected)
+    ? (latencyMs.get(other) < latencyMs.get(settings.selected) ? other : settings.selected)
+    : settings.selected;
   const second = first === "omnirouter" ? "airllm" : "omnirouter";
   const targets = [first];
   if (settings.fallbackEnabled) targets.push(second);
@@ -67,9 +71,10 @@ async function chat(settingsInput, messages) {
       const result = target === "omnirouter"
         ? await requestModel(settings.omniBaseUrl, settings.omniModel, clean, settings.timeoutMs)
         : await requestModel(settings.airBaseUrl, settings.airModel, clean, settings.timeoutMs);
-      return { ...result, provider: target, fallbackUsed: target !== first };
+      latencyMs.set(target, result.elapsedMs);
+      return { ...result, provider: target, fallbackUsed: target !== first, preferredBySpeed: settings.mode === "fastest" };
     } catch (error) { failures.push(target + ": " + error.message); }
   }
   throw new Error("No model responded. " + failures.join(" | "));
 }
-module.exports = { DEFAULTS, validateSettings, chat };
+module.exports = { DEFAULTS, validateSettings, chat, localBaseUrl };

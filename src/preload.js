@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld("sudhitAI", Object.freeze({
   desktopScreen: () => ipcRenderer.invoke("desktop:screen"),
   desktopAction: (action) => ipcRenderer.invoke("desktop:action", action),
 
+  chooseDevProject: () => ipcRenderer.invoke("dev:choose-project"),
+  runDevTask: (taskId) => ipcRenderer.invoke("dev:run", taskId),
   configureOpenClaw: (c) => ipcRenderer.invoke("openclaw:configure", c),
   openClawStatus: () => ipcRenderer.invoke("openclaw:status"),
   openClawTabs: () => ipcRenderer.invoke("openclaw:tabs"),

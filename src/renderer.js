@@ -211,4 +211,104 @@ document.getElementById("saveTask").addEventListener("click", () => {
 });
 renderSavedTasks();
 
+
+const modelState = document.getElementById("modelState");
+function currentModelSettings() {
+  return {
+    mode: document.getElementById("routeMode").value,
+    selected: document.getElementById("modelChoice").value,
+    fallbackEnabled: document.getElementById("fallbackEnabled").checked,
+    omniBaseUrl: document.getElementById("omniUrl").value.trim(),
+    omniModel: document.getElementById("omniModel").value.trim(),
+    airBaseUrl: document.getElementById("airUrl").value.trim(),
+    airModel: document.getElementById("airModel").value.trim()
+  };
+}
+async function saveModelSettings() {
+  const result = await window.sudhitAI.configureModel(currentModelSettings());
+  modelState.textContent = result.ok ? "Settings saved. Selected: " + result.settings.selected : (result.message || "Could not save settings.");
+  return result.ok;
+}
+document.getElementById("saveModelSettings").addEventListener("click", () => saveModelSettings().catch(e => modelState.textContent = e.message));
+document.getElementById("checkModels").addEventListener("click", async () => {
+  try {
+    await saveModelSettings();
+    const result = await window.sudhitAI.modelStatus();
+    modelState.textContent = "OmniRouter: " + (result.providers.omnirouter.online ? "online" : "offline") +
+      " · AirLLM: " + (result.providers.airllm.online ? "online" : "offline");
+  } catch (e) { modelState.textContent = e.message; }
+});
+document.getElementById("runLocalModel").addEventListener("click", async () => {
+  const prompt = promptBox.value.trim();
+  if (!prompt) { modelState.textContent = "Enter a prompt first."; return; }
+  try {
+    await saveModelSettings();
+    modelState.textContent = "Waiting for local model…";
+    const result = await window.sudhitAI.modelChat([{ role: "user", content: prompt }]);
+    if (!result.ok) { modelState.textContent = result.message || "Local inference failed."; return; }
+    replyBox.value = (replyBox.value ? replyBox.value + "\n\n" : "") +
+      "[" + result.provider + " · " + result.elapsedMs + " ms]\n" + result.text;
+    saveWorkspaceFields();
+    modelState.textContent = "Reply received from " + result.provider + " in " + result.elapsedMs + " ms" +
+      (result.fallbackUsed ? " (automatic fallback)." : ".");
+  } catch (e) { modelState.textContent = e.message; }
+});
+
+const councilState = document.getElementById("councilState");
+function selectedCouncilIds() {
+  return [...document.querySelectorAll("#councilTools input[type=checkbox]:checked")].map(el => el.value);
+}
+document.getElementById("openCouncilSites").addEventListener("click", async () => {
+  const ids = selectedCouncilIds();
+  if (!ids.length) { councilState.textContent = "Select at least one AI."; return; }
+  const results = await Promise.all(ids.map(id => window.sudhitAI.open(id)));
+  councilState.textContent = results.map(r => r.ok ? r.label + " opened" : r.label + ": " + r.message).join(" · ");
+});
+document.getElementById("runCouncil").addEventListener("click", async () => {
+  const prompt = promptBox.value.trim();
+  const ids = selectedCouncilIds();
+  if (!prompt) { councilState.textContent = "Enter a task in the prompt box."; return; }
+  if (!ids.length) { councilState.textContent = "Select at least one AI."; return; }
+  councilState.textContent = "Opening AI windows…";
+  const opened = await Promise.all(ids.map(id => window.sudhitAI.open(id)));
+  const failed = opened.filter(r => !r.ok);
+  if (failed.length) councilState.textContent = "Some AI sites could not open: " + failed.map(x => x.label).join(", ");
+  councilState.textContent += " Submitting task and collecting responses…";
+  const result = await window.sudhitAI.runCouncil(prompt, ids);
+  const sections = (result.results || []).map(item =>
+    "### " + item.label + " [" + item.status + "]\n" + (item.reply || item.message || "No response collected.")
+  );
+  if (sections.length) replyBox.value = (replyBox.value ? replyBox.value + "\n\n" : "") + sections.join("\n\n");
+  saveWorkspaceFields();
+  councilState.textContent = result.message || "Council round ended. Review responses.";
+});
+
+const desktopState = document.getElementById("desktopState");
+document.getElementById("connectDesktop").addEventListener("click", async () => {
+  const result = await window.sudhitAI.configureDesktop({
+    baseUrl: document.getElementById("desktopUrl").value.trim(),
+    token: document.getElementById("desktopToken").value
+  });
+  desktopState.textContent = result.ok ? "Bridge configured. It remains STOPPED until approved." : result.message;
+});
+document.getElementById("armDesktop").addEventListener("click", async () => {
+  if (!window.confirm("Allow SUDHIT to observe and control the local desktop until you press EMERGENCY STOP?")) return;
+  const result = await window.sudhitAI.desktopArm(true);
+  desktopState.textContent = result.ok ? "ARMED · Desktop control enabled. Press STOP to disarm." : result.message;
+});
+document.getElementById("stopDesktop").addEventListener("click", async () => {
+  const result = await window.sudhitAI.desktopStop();
+  desktopState.textContent = result.ok ? "STOPPED · Desktop control disabled." : result.message;
+  document.getElementById("desktopPreview").style.display = "none";
+});
+document.getElementById("captureDesktop").addEventListener("click", async () => {
+  const result = await window.sudhitAI.desktopScreen();
+  if (!result.ok || !result.imageBase64) { desktopState.textContent = result.message || "Screen capture failed."; return; }
+  const preview = document.getElementById("desktopPreview");
+  preview.src = "data:image/png;base64," + result.imageBase64;
+  preview.style.display = "block";
+  desktopState.textContent = "Screen observed · " + result.width + "×" + result.height;
+});
+
+
 createTab();

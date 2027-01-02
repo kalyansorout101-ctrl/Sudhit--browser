@@ -3,6 +3,8 @@ const path = require("node:path");
 const { PROVIDERS, makeSendScript, makeReadScript } = require("./ai-automation");
 const modelRouter = require("./model-router");
 const { DesktopBridge } = require("./desktop-bridge");
+const { OpenClawBrowser } = require("./openclaw-browser");
+const openClawBrowser = new OpenClawBrowser();
 const desktopBridge = new DesktopBridge();
 let modelSettings = { ...modelRouter.DEFAULTS };
 
@@ -235,6 +237,13 @@ ipcMain.handle("desktop:action", async (_event, action) => {
   try { return { ok: true, ...(await desktopBridge.action(action)) }; }
   catch (error) { return { ok: false, message: error.message }; }
 });
+
+
+ipcMain.handle("openclaw:configure", async (_e, c) => { try { return { ok:true, ...openClawBrowser.configure(c) }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:status", async () => { try { return { ok:true, status:await openClawBrowser.status() }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:tabs", async () => { try { return { ok:true, tabs:await openClawBrowser.tabs() }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:open", async (_e, url) => { try { return { ok:true, result:await openClawBrowser.open(url) }; } catch (x) { return { ok:false, message:x.message }; } });
+ipcMain.handle("openclaw:snapshot", async () => { try { return { ok:true, result:await openClawBrowser.snapshot() }; } catch (x) { return { ok:false, message:x.message }; } });
 
 app.whenReady().then(() => {
   createMainWindow();

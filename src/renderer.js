@@ -116,8 +116,8 @@ async function copyText(text) {
 }
 document.getElementById("copyPrompt").addEventListener("click", () => copyText(document.getElementById("prompt").value));
 document.getElementById("copyReply").addEventListener("click", () => copyText(document.getElementById("reply").value));
-document.getElementById("clearPrompt").addEventListener("click", () => { document.getElementById("prompt").value = ""; setStatus("Prompt cleared."); });
-document.getElementById("clearReply").addEventListener("click", () => { document.getElementById("reply").value = ""; setStatus("Response cleared."); });
+document.getElementById("clearPrompt").addEventListener("click", () => { document.getElementById("prompt").value = ""; saveWorkspaceFields(); setStatus("Prompt cleared."); });
+document.getElementById("clearReply").addEventListener("click", () => { document.getElementById("reply").value = ""; saveWorkspaceFields(); setStatus("Response cleared."); });
 document.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
     event.preventDefault(); address.focus(); address.select();

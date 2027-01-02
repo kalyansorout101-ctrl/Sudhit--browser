@@ -190,6 +190,13 @@ function switchWorkspace(id) {
 workspaceSelect.addEventListener("change", () => switchWorkspace(workspaceSelect.value));
 promptBox.addEventListener("input", saveWorkspaceFields);
 replyBox.addEventListener("input", saveWorkspaceFields);
+document.getElementById("importShared").addEventListener("click", () => {
+  const sharedPrompt = workspaceData.shared.prompt;
+  if (!sharedPrompt.trim()) { setStatus("The shared workspace has no task yet."); return; }
+  promptBox.value = sharedPrompt;
+  saveWorkspaceFields();
+  setStatus("Shared task copied into this workspace. Add your AI-specific instructions if needed.");
+});
 document.getElementById("saveTask").addEventListener("click", () => {
   const prompt = promptBox.value.trim();
   if (!prompt) { setStatus("Enter a task before saving."); return; }

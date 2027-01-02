@@ -31,6 +31,19 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 .actions{display:flex;gap:7px}.actions button{flex:1;border:1px solid #3b4654;background:#242d38;color:#e5eaf2;border-radius:8px;padding:9px 6px;font-size:11px;cursor:pointer}.actions .primary{background:#8371e8;border-color:#8371e8;color:white;font-weight:700}
 .status{font-size:10px;color:#8c97a6;min-height:14px}
 .workspace-tools{display:flex;gap:7px;align-items:center}.workspace-tools select{flex:1;min-width:0;height:32px;border:1px solid #343e4b;border-radius:8px;background:#10161d;color:#e9edf5;padding:0 8px;font-size:11px}.workspace-tools button{height:32px;border:1px solid #3b4654;border-radius:8px;background:#242d38;color:#e5eaf2;padding:0 9px;font-size:11px;cursor:pointer}.saved-tasks{max-height:90px;overflow:auto;border:1px solid #2d3743;border-radius:8px;padding:6px;font-size:10px;color:#9aa5b4}.saved-task{padding:5px 4px;border-bottom:1px solid #28313b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.saved-task:last-child{border-bottom:0}
+
+.tool-box{border:1px solid #303946;border-radius:8px;padding:7px;background:#141a22}
+.tool-box summary{cursor:pointer;color:#c9d1df;font-size:11px;font-weight:700;letter-spacing:.2px}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.tool-grid input,.tool-grid select{min-width:0;width:100%;height:30px;border:1px solid #343e4b;border-radius:7px;background:#10161d;color:#e9edf5;padding:0 7px;font-size:10px}
+.tool-grid button{height:30px;border:1px solid #3b4654;border-radius:7px;background:#242d38;color:#e5eaf2;padding:0 7px;font-size:10px;cursor:pointer}
+.tool-grid button.stop{background:#842f3c;border-color:#a04452;color:#fff}
+.tool-note{font-size:9px;color:#8d99a9;line-height:1.4;margin-top:6px}
+.tool-state{font-size:10px;color:#a9b5c5;min-height:13px;margin-top:5px}
+.provider-checks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:10px;color:#c4cedb}
+.provider-checks label{display:flex;gap:4px;align-items:center}
+#desktopPreview{display:none;width:100%;max-height:150px;object-fit:contain;background:#0b0d11;margin-top:6px;border-radius:6px}
+
 .bottom{height:25px;border-top:1px solid #252c36;color:#778292;font-size:10px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:#12171e}
 @media(max-width:760px){.ai-panel{width:280px;min-width:250px}.tiles{grid-template-columns:repeat(2,120px)}.top-note{display:none}}
 @media(max-width:560px){.ai-panel{display:none}.quick{overflow:auto}.tab{min-width:100px}.home h1{font-size:22px}}
@@ -55,12 +68,54 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <aside class="ai-panel">
 <div class="ai-head"><span>QUICK COPY / PASTE</span><span style="color:#8f80ec">●</span></div>
 <div class="ai-body">
-<div class="hint">Switch between a shared project space and isolated AI/testing spaces. Each space keeps its own prompt, reply and saved task history on this device.</div>\n<div class="workspace-tools"><select id="workspaceSelect" aria-label="Workspace"><option value="shared">Shared workspace</option><option value="chatgpt">ChatGPT workspace</option><option value="claude">Claude workspace</option><option value="grok">Grok workspace</option><option value="gemini">Gemini workspace</option><option value="testing">Isolated testing</option></select><button id="importShared">Use shared task</button><button id="saveTask">Save task</button></div>
+<div class="hint">Switch between a shared project space and isolated AI/testing spaces. Each space keeps its own prompt, reply and saved task history on this device.</div>
+<div class="workspace-tools"><select id="workspaceSelect" aria-label="Workspace"><option value="shared">Shared workspace</option><option value="chatgpt">ChatGPT workspace</option><option value="claude">Claude workspace</option><option value="grok">Grok workspace</option><option value="gemini">Gemini workspace</option><option value="testing">Isolated testing</option></select><button id="importShared">Use shared task</button><button id="saveTask">Save task</button></div>
 <label class="hint" for="prompt">YOUR PROMPT</label><textarea id="prompt" placeholder="Type or paste your prompt…"></textarea>
 <div class="actions"><button class="primary" id="copyPrompt">Copy prompt</button><button id="clearPrompt">Clear</button></div>
 <label class="hint" for="reply">AI RESPONSE</label><textarea id="reply" placeholder="Paste the AI's response here…"></textarea>
 <div class="actions"><button class="primary" id="copyReply">Copy response</button><button id="clearReply">Clear</button></div>
-<div class="hint">RECENT SAVED TASKS</div><div class="saved-tasks" id="savedTasks">No saved tasks in this workspace.</div>\n<div class="status" id="status" role="status">Ready · Workspaces are stored locally.</div>
+
+<details class="tool-box" id="modelTools">
+<summary>MODEL ROUTER · OMNIROUTER / AIRLLM</summary>
+<div class="tool-grid">
+<select id="modelChoice"><option value="omnirouter">OmniRouter (local)</option><option value="airllm">AirLLM (local)</option></select>
+<select id="routeMode"><option value="manual">Manual selection</option><option value="fastest">Preferred model + fallback</option></select>
+<input id="omniUrl" value="http://127.0.0.1:9090/v1" aria-label="OmniRouter URL">
+<input id="omniModel" value="default" aria-label="OmniRouter model">
+<input id="airUrl" value="http://127.0.0.1:8091/v1" aria-label="AirLLM URL">
+<input id="airModel" value="local" aria-label="AirLLM model">
+<label style="font-size:10px;color:#b8c3d2;grid-column:1/-1"><input type="checkbox" id="fallbackEnabled" checked> Automatically try the other local model if selected one fails</label>
+<button id="saveModelSettings">Save model settings</button><button id="checkModels">Check local services</button>
+<button id="runLocalModel" style="grid-column:1/-1">Run prompt on selected local model</button>
+</div><div class="tool-state" id="modelState">No local model request has been made.</div>
+<div class="tool-note">OmniRouter needs configured upstream providers. AirLLM requires its separate Python runtime and model files. No API key is required by this SUDHIT local connection.</div>
+</details>
+<details class="tool-box" id="councilTools">
+<summary>MULTI-AI TASK RUNNER</summary>
+<div class="provider-checks">
+<label><input type="checkbox" value="chatgpt" checked>ChatGPT</label>
+<label><input type="checkbox" value="claude" checked>Claude</label>
+<label><input type="checkbox" value="grok" checked>Grok</label>
+<label><input type="checkbox" value="gemini">Gemini</label>
+</div>
+<div class="tool-grid"><button id="openCouncilSites">Open selected AIs</button><button id="runCouncil">Run AI task round</button></div>
+<div class="tool-note">Each AI website still requires your normal manual sign-in. Review the responses before using code or making changes.</div>
+<div class="tool-state" id="councilState">Ready for a task.</div>
+</details>
+<details class="tool-box" id="desktopTools">
+<summary>DESKTOP CONTROL · LOCAL BRIDGE</summary>
+<div class="tool-grid">
+<input id="desktopUrl" value="http://127.0.0.1:8765" aria-label="Desktop bridge address">
+<input id="desktopToken" type="password" placeholder="Local bridge token" autocomplete="off" aria-label="Desktop bridge token">
+<button id="connectDesktop">Connect bridge</button><button id="armDesktop">Approve & arm</button>
+<button id="stopDesktop" class="stop">EMERGENCY STOP</button><button id="captureDesktop">Observe screen</button>
+</div>
+<img id="desktopPreview" alt="Desktop screenshot preview">
+<div class="tool-state" id="desktopState">Stopped · No desktop actions are enabled.</div>
+<div class="tool-note">The bridge is local-only. Screen observation and input remain stopped until you explicitly arm it. It supports click, text entry and a restricted key list; no arbitrary shell commands.</div>
+</details>
+<div class="hint">RECENT SAVED TASKS</div><div class="saved-tasks" id="savedTasks">No saved tasks in this workspace.</div>
+<div class="status" id="status" role="status">Ready · Workspaces are stored locally.</div>
 </div></aside>
 </div>
 <footer class="bottom"><span>SUDHIT Browser · v1 preview</span><span>Manual copy/paste · No API keys</span></footer>

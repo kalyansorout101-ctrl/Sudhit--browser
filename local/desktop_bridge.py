@@ -11,12 +11,20 @@ if len(TOKEN) < 24:
     raise SystemExit("Set SUDHIT_DESKTOP_TOKEN to a random value of at least 24 characters.")
 app = FastAPI(title="SUDHIT local desktop bridge")
 armed = False
+armed_until = 0.0
 pyautogui.FAILSAFE = True
 pyautogui.PAUSE = 0.12
 
 def auth(x_sudhit_token: str | None):
     if not x_sudhit_token or not secrets.compare_digest(x_sudhit_token, TOKEN):
         raise HTTPException(401, "Invalid local bridge token.")
+
+def require_armed():
+    global armed
+    if not armed or __import__("time").time() > armed_until:
+        armed = False
+        raise HTTPException(403, "Desktop control is stopped or its 30-second inactivity lease expired.")
+    globals()["armed_until"] = __import__("time").time() + 30.0
 
 class Action(BaseModel):
     kind: str
@@ -32,20 +40,20 @@ def health(x_sudhit_token: str | None = Header(default=None)):
 
 @app.post("/arm")
 def arm(x_sudhit_token: str | None = Header(default=None)):
-    global armed
-    auth(x_sudhit_token); armed = True
+    global armed, armed_until
+    auth(x_sudhit_token); armed = True; armed_until = __import__("time").time() + 30.0
     return {"ok": True, "armed": True}
 
 @app.post("/stop")
 def stop(x_sudhit_token: str | None = Header(default=None)):
-    global armed
-    auth(x_sudhit_token); armed = False
+    global armed, armed_until
+    auth(x_sudhit_token); armed = False; armed_until = 0.0
     return {"ok": True, "stopped": True}
 
 @app.get("/screen")
 def screen(x_sudhit_token: str | None = Header(default=None)):
     auth(x_sudhit_token)
-    if not armed: raise HTTPException(403, "Desktop control is stopped.")
+    require_armed()
     shot = pyautogui.screenshot()
     buf = io.BytesIO(); shot.save(buf, format="PNG")
     import base64
@@ -54,7 +62,7 @@ def screen(x_sudhit_token: str | None = Header(default=None)):
 @app.post("/action")
 def action(a: Action, x_sudhit_token: str | None = Header(default=None)):
     auth(x_sudhit_token)
-    if not armed: raise HTTPException(403, "Desktop control is stopped.")
+    require_armed()
     width, height = pyautogui.size()
     if a.kind == "click":
         if a.x is None or a.y is None or not (0 <= a.x < width and 0 <= a.y < height):

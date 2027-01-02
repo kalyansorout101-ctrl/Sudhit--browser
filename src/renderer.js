@@ -224,8 +224,23 @@ function currentModelSettings() {
     airModel: document.getElementById("airModel").value.trim()
   };
 }
+const MODEL_SETTINGS_KEY = "sudhit.model.settings.v1";
+try {
+  const saved = JSON.parse(localStorage.getItem(MODEL_SETTINGS_KEY) || "null");
+  if (saved && typeof saved === "object") {
+    document.getElementById("routeMode").value = saved.mode || "manual";
+    document.getElementById("modelChoice").value = saved.selected || "omnirouter";
+    document.getElementById("fallbackEnabled").checked = saved.fallbackEnabled !== false;
+    document.getElementById("omniUrl").value = saved.omniBaseUrl || "http://127.0.0.1:9090/v1";
+    document.getElementById("omniModel").value = saved.omniModel || "default";
+    document.getElementById("airUrl").value = saved.airBaseUrl || "http://127.0.0.1:8091/v1";
+    document.getElementById("airModel").value = saved.airModel || "local";
+  }
+} catch {}
 async function saveModelSettings() {
-  const result = await window.sudhitAI.configureModel(currentModelSettings());
+  const settings = currentModelSettings();
+  const result = await window.sudhitAI.configureModel(settings);
+  if (result.ok) localStorage.setItem(MODEL_SETTINGS_KEY, JSON.stringify(settings));
   modelState.textContent = result.ok ? "Settings saved. Selected: " + result.settings.selected : (result.message || "Could not save settings.");
   return result.ok;
 }

@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld("sudhitAI", Object.freeze({
   desktopStop: () => ipcRenderer.invoke("desktop:stop"),
   desktopScreen: () => ipcRenderer.invoke("desktop:screen"),
   desktopAction: (action) => ipcRenderer.invoke("desktop:action", action),
+
+  configureOpenClaw: (c) => ipcRenderer.invoke("openclaw:configure", c),
+  openClawStatus: () => ipcRenderer.invoke("openclaw:status"),
+  openClawTabs: () => ipcRenderer.invoke("openclaw:tabs"),
+  openClawOpen: (url) => ipcRenderer.invoke("openclaw:open", url),
+  openClawSnapshot: () => ipcRenderer.invoke("openclaw:snapshot"),
   onProgress: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, detail) => callback(detail);

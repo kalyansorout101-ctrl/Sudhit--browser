@@ -1,31 +1,36 @@
 # SUDHIT Browser
 
-A minimal Electron desktop browser with a built-in manual AI copy/paste workspace. The browser is the product; AI helpers stay out of the way.
+A minimal Electron desktop browser with a local AI work area. The browser remains the main interface; there is no separate AI dashboard.
 
-## v1 preview
+## Included in this branch
 
-- Browser tabs with back, forward, reload, address/search bar and new/close tab controls.
+- Tabbed browser with address/search, back, forward, reload, new tab and close tab.
 - Quick-open shortcuts for ChatGPT, Claude, Grok and Gemini.
-- Built-in prompt and response panel with one-click copy controls.
-- Normal manual workflow: write a prompt, copy it into an AI website, then paste the response back.
-- No provider API keys, AI automation or account credentials are required.
-- Browser profile storage is kept locally by Electron partitions.
+- Manual prompt/response copy-paste panel; no API key is required for this workflow.
+- Separate local workspaces for Shared, ChatGPT, Claude, Grok, Gemini and Isolated testing.
+- Each workspace independently saves its current prompt, response and up to 30 task snapshots on this device.
+- Clicking a saved task restores its prompt and response into that workspace.
+- Electron context isolation and sandboxed web contents.
 
 ## Run on Windows
 
 Requires Node.js 22:
+
 ```bash
 npm install
 npm start
-``
+```
 
 Build a Windows installer:
+
 ```bash
 npm run dist:win
-``
+```
 
-## Important notes
+## Not included yet
 
-This is an early v1 preview. The embedded browser and tab interactions need a real Windows smoke test. Website sign-in and any verification are completed manually by the user. Use websites and accounts you are eligible and authorized to use, and follow their terms. Do not store passwords, session cookies or API keys in the repository.
+OmniRouter, AirLLM inference, OpenClaw-derived desktop control, cross-device/cloud sync, and autonomous multi-agent task execution are not integrated in this branch. The workspaces are local manual collaboration spaces, not live shared network storage or automatic AI-to-AI messaging.
 
-The current AI panel is deliberately manual: it does not scrape, submit prompts to, or automatically collect answers from AI websites.
+## Safety and verification
+
+Sign in and complete any website verification manually. SUDHIT does not request or store passwords or session cookies. Do not put credentials or API keys in the repository. This branch still requires automated build results and a real Windows smoke test before it can be called release-ready.

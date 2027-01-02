@@ -20,6 +20,7 @@
     },
     "files": [
       "src/**/*",
+      "local/**/*",
       "package.json"
     ],
     "win": {

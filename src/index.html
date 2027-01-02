@@ -103,6 +103,18 @@ textarea{width:100%;resize:none;border:1px solid #343e4b;border-radius:9px;backg
 <div class="tool-state" id="councilState">Ready for a task.</div>
 </details>
 
+
+<details class="tool-box" id="devTools">
+<summary>DEVELOPMENT MANAGER · PROJECT TASKS</summary>
+<div class="tool-grid">
+<button id="chooseDevProject" style="grid-column:1/-1">Choose project folder</button>
+<button id="devGitStatus">Git status</button><button id="devRunTests">Run tests</button>
+<button id="devInstall">Install dependencies</button><button id="devBuild">Run build</button>
+</div>
+<div class="tool-state" id="devProjectState">No project selected.</div>
+<pre id="devOutput" style="white-space:pre-wrap;max-height:130px;overflow:auto;color:#c7d1df;font-size:10px"></pre>
+<div class="tool-note">Commands are fixed and allowlisted. Dependency installation and builds require your confirmation. AI-generated shell commands are never executed automatically.</div>
+</details>
 <details class="tool-box" id="openClawTools">
 <summary>OPENCLAW BROWSER CONTROL</summary>
 <div class="tool-grid">

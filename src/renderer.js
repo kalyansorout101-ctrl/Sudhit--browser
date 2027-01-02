@@ -316,6 +316,17 @@ document.getElementById("runCouncil").addEventListener("click", async () => {
   councilState.textContent = result.message || "Council round ended. Review responses.";
 });
 
+
+const openClawState = document.getElementById("openClawState");
+document.getElementById("connectOpenClaw").addEventListener("click", async () => {
+ const c = await window.sudhitAI.configureOpenClaw({baseUrl:document.getElementById("openClawUrl").value.trim(),token:document.getElementById("openClawToken").value,profile:document.getElementById("openClawProfile").value.trim()});
+ if (!c.ok) { openClawState.textContent=c.message; return; }
+ const s=await window.sudhitAI.openClawStatus(); openClawState.textContent=s.ok?"Connected to OpenClaw browser control.":s.message;
+});
+document.getElementById("checkOpenClaw").addEventListener("click", async()=>{const x=await window.sudhitAI.openClawStatus();openClawState.textContent=x.ok?"Gateway reachable.":" "+x.message;});
+document.getElementById("listOpenClawTabs").addEventListener("click", async()=>{const x=await window.sudhitAI.openClawTabs();openClawState.textContent=x.ok?"Tabs: "+JSON.stringify(x.tabs).slice(0,700):x.message;});
+document.getElementById("openClawNavigate").addEventListener("click", async()=>{const x=await window.sudhitAI.openClawOpen(document.getElementById("openClawNavigateUrl").value.trim());openClawState.textContent=x.ok?"Opened in OpenClaw browser.":x.message;});
+document.getElementById("openClawSnapshot").addEventListener("click", async()=>{const x=await window.sudhitAI.openClawSnapshot();openClawState.textContent=x.ok?"Snapshot: "+JSON.stringify(x.result).slice(0,900):x.message;});
 const desktopState = document.getElementById("desktopState");
 document.getElementById("connectDesktop").addEventListener("click", async () => {
   const result = await window.sudhitAI.configureDesktop({

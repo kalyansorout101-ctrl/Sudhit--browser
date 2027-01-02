@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld("sudhitAI", Object.freeze({
   openAll: () => ipcRenderer.invoke("ai:open-all"),
   send: (providerId, prompt) => ipcRenderer.invoke("ai:send", { id: providerId, prompt }),
   collect: (providerId) => ipcRenderer.invoke("ai:collect", providerId),
-  runCouncil: (prompt, providerIds) => ipcRenderer.invoke("ai:run-council", { prompt, ids: providerIds }),
+  runCouncil: (prompt, providerIds, roles) => ipcRenderer.invoke("ai:run-council", { prompt, ids: providerIds, roles }),
   configureModel: (settings) => ipcRenderer.invoke("model:configure", settings),
   modelStatus: () => ipcRenderer.invoke("model:status"),
   modelChat: (messages) => ipcRenderer.invoke("model:chat", messages),
